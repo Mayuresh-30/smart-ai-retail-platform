@@ -48,11 +48,18 @@ The existing owner, shop, and customer code is the starting point. The backend h
 
 ### Phase 2 — Implement authentication and owner-scoped authorization
 
-**Build:** Add an `auth` module for owner registration/login/logout behavior as appropriate for stateless JWT, token creation/validation, an authentication filter, and auth request/response DTOs. Integrate Spring Security with the existing `PasswordEncoder`. Replace `anyRequest().permitAll()` with public registration/login routes and authenticated protected routes. Define how the authenticated principal resolves to the owner's single shop. Apply ownership checks consistently in service operations.
+Build this phase in small steps so the existing owner, shop, and customer APIs can be secured without changing their business behavior all at once.
+
+1. **Set the API/security contract.** Use the immutable owner database identity as the JWT subject. Keep owner registration and login public; require authentication for owner profile, shop, and customer operations. Decide and document token lifetime, signing algorithm/key handling, and logout behavior before coding. For stateless JWT in Version 1, logout means the client discards the token; add server-side revocation only if a concrete requirement needs it.
+2. **Complete registration safely.** Reuse `OwnerService` and the existing BCrypt `PasswordEncoder`; never store or return raw passwords. Decide whether to retain `POST /api/owners` as the public registration route or move it to an auth route, avoiding duplicate registration logic. Return an owner-safe response DTO.
+3. **Implement login and token creation.** Add an `auth` package for login DTOs, token response DTO, authentication service, and token service. Verify credentials through Spring Security's authentication mechanism, then issue a signed token with owner ID as subject and explicit issued-at/expiry claims. Read the signing key from environment configuration; do not hard-code it or include passwords/other sensitive data in claims. Use a maintained JWT library rather than implementing cryptography by hand.
+4. **Validate tokens on each protected request.** Add a JWT authentication filter that parses the Authorization Bearer token, checks signature and expiry, loads/sets the authenticated owner identity, and returns a consistent 401 response for invalid or missing credentials. Configure stateless session handling, retain BCrypt, and replace `anyRequest().permitAll()` with a narrow allowlist for registration/login and protected rules for the rest.
+5. **Enforce owner-to-shop boundaries.** Existing URLs contain caller-supplied `ownerId` and `shopId`; keep them initially for compatibility but compare them with the authenticated owner. Resolve the owner's shop through an explicit service boundary and ensure every customer read/write is constrained to that shop. Never use a path ID alone as authorization, and do not introduce direct cross-module repository access. Use a consistent policy for cross-owner access (403 or 404) and apply it across owner, shop, and customer endpoints.
+6. **Verify incrementally.** Add tests for public registration, successful/failed login, token validation, missing/expired/tampered tokens, unauthorized requests, owner access to their own records, and attempts to access another owner's shop/customer. Re-run owner/shop/customer tests after securing routes. Use the H2 test profile for these tests and ensure the general application-context test does not need a developer's MySQL database.
 
 **Why here:** Adding authorization after many business endpoints exist risks leaving routes open or applying inconsistent access rules. Owner-scoped access is foundational to the single-shop domain.
 
-**Complete when:** Invalid or missing tokens cannot use protected APIs; valid owners can access only their own shop data; passwords remain encoded; token secrets/expiry are environment-configured; tests cover public, authenticated, and unauthorized requests. For stateless JWT, document logout as client token disposal unless a revocation mechanism is deliberately designed.
+**Complete when:** Registration and login work; passwords remain encoded; only the intended public routes are unauthenticated; valid owners can access only their own shop data; token key/expiry are environment-configured; and tests cover token failures, ownership boundaries, and the existing APIs without breaking their core behavior.
 
 ### Phase 3 — Build Category vertical slice
 
@@ -104,6 +111,8 @@ At checkout, the service must:
 **Why now:** Dashboard calculations depend on accurate products, customers, and completed bill history. Building earlier risks hard-coding incomplete data assumptions.
 
 **Complete when:** Every metric is shop-scoped, date boundaries use the agreed business timezone, query results match known sample data, and response DTOs avoid returning entire entity graphs.
+
+**Deferred owner identifier reminder (do after Phase 7):** Revisit owner-facing identifiers and replace the exposed sequential database IDs (`1`, `2`, `3`, …) with one consistent, production-ready public identifier scheme (for example UUID or ULID). Keep the current database primary keys during this phase. Before changing identifiers, define which API/URL/DTO fields expose the public ID, update owner/shop relationships and lookup strategy consistently, plan a safe database migration, and add compatibility and uniqueness tests. Do not start this identifier change as part of authentication; JWT can use the current immutable internal owner ID as its subject until this planned follow-up.
 
 ### Phase 8 — Add frontend and connect end-to-end workflows
 

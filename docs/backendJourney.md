@@ -80,7 +80,7 @@ The backend currently provides owner, shop, and customer REST APIs. Product, cat
 | `backend/src/main/resources/application-dev.yml` | Local MySQL and JPA development settings. Keep credentials out of committed configuration and load them from environment variables. |
 | `backend/src/main/resources/application-test.yml` | H2 in-memory database settings for tests. |
 | `backend/src/main/resources/application-prod.yml` | Production profile configuration; review and complete its environment-specific settings before deployment. |
-| `backend/src/test/java/com/smart_ai_retail_platform/backend/BackendApplicationTests.java` | Basic application context loading test. |
+| `backend/src/test/java/com/smart_ai_retail_platform/backend/BackendApplicationTests.java` | Basic application context loading test using the H2 `test` profile, so it does not require local MySQL. |
 | `backend/src/test/java/com/smart_ai_retail_platform/backend/customer/controller/CustomerControllerTest.java` | H2-backed MockMvc integration tests for customer create, list/search pagination, get, update, activate/deactivate, validation errors, missing resources, and shop scoping. Test data rolls back after each test. |
 | `backend/src/test/java/com/smart_ai_retail_platform/backend/owner/service/OwnerServiceTest.java` | Spring integration test that checks owner audit timestamps on creation. |
 
@@ -110,17 +110,25 @@ Product, Category, Bill, BillItem, payment, and inventory entities and relations
 
 Recommended sequence, preserving the modular monolith boundaries:
 
-1. **Stabilize the foundation:** review profile configuration and secret handling; keep exception responses consistent as modules add errors. Replace the temporary test endpoint when appropriate.
+1. **Authentication and owner-scoped authorization:** build registration/login/JWT in steps, then ensure every owner/shop/customer request is limited to the authenticated owner's shop. Current security permits all requests, so this is the next active phase.
 2. **Build Category:** create entity, DTOs, mapper, repository, service, controller, and tests; enforce category-name uniqueness within a shop.
 3. **Build Product and inventory fields:** add shop/category relationships, validated prices and quantities, search/filter/pagination, and safe stock updates.
 4. **Build Billing:** add Bill and BillItem domain objects, checkout endpoints and services, CASH/UPI payment selection, optional saved-customer association for walk-ins, and immutable bill history. Persist a bill and reduce stock atomically; reject checkout when stock is insufficient. Keep bill descriptions/prices as sale-time snapshots so later product edits do not rewrite past bills.
 5. **Build bill history and Dashboard:** add date/customer/number filters and pagination for bills, then aggregate revenue, bill counts, low stock, best sellers, and recent bills.
-6. **Add authentication and authorization:** implement the documented owner registration/login/JWT behavior and restrict shop data to the authenticated owner. The current security config permits all requests and does not satisfy this requirement.
-7. **Connect the frontend:** build the responsive owner workflow against the backend APIs after their request/response contracts are defined.
+6. **Connect the frontend:** build the responsive owner workflow against the backend APIs after their request/response contracts are defined.
 
 AI recommendations and forecasting are later roadmap work, not a prerequisite for the Version 1 retail workflow.
 
-## 6. Empty planned modules
+## 6. Current activity checkpoint
+
+- **Customer API slice completed:** added shop-scoped customer HTTP routes for create, get, paginated list/search, update, activate, and deactivate.
+- **Error responses completed:** the global handler maps missing resources to 404, duplicate/conflicting customer states to 409, and request validation failures to 400.
+- **Customer API tests completed:** MockMvc integration tests use the H2 `test` profile and verify the customer lifecycle, pagination/search, validation, missing resources, and shop isolation. The full backend test suite passed with 6 tests and no failures.
+- **Test isolation improved:** the application context smoke test now also uses the H2 `test` profile; the full suite no longer depends on local MySQL availability.
+- **Authentication phase planned:** the next implementation work is registration/login, JWT validation, and checking the authenticated owner's identity against existing owner/shop/customer route IDs. The detailed sequence is in `buildingPlan_11-11-26.md`.
+- **Owner identifier decision:** a consistent production-ready public owner ID (such as UUID/ULID) is desired, but deferred until after Phase 7 in the build plan. Keep current sequential database IDs for now; do not mix this identifier migration into the authentication phase.
+
+## 7. Empty planned modules
 
 These backend package folders currently have no implementation files:
 
