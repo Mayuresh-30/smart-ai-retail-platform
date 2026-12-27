@@ -3,6 +3,10 @@ package com.smart_ai_retail_platform.backend.common.exception;
 import com.smart_ai_retail_platform.backend.common.response.ApiResponse;
 import com.smart_ai_retail_platform.backend.auth.exception.LoginRateLimitException;
 import com.smart_ai_retail_platform.backend.auth.exception.InvalidRefreshTokenException;
+import com.smart_ai_retail_platform.backend.category.exception.CategoryAlreadyExistsException;
+import com.smart_ai_retail_platform.backend.category.exception.CategoryInUseException;
+import com.smart_ai_retail_platform.backend.category.exception.CategoryNotFoundException;
+import org.springframework.dao.DataIntegrityViolationException;
 import jakarta.validation.ConstraintViolationException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -20,7 +24,8 @@ public class GlobalExceptionHandler {
     @ExceptionHandler({
             ResourceNotFoundException.class,
             CustomerNotFoundException.class,
-            ShopNotFoundException.class
+            ShopNotFoundException.class,
+            CategoryNotFoundException.class
     })
     public ResponseEntity<ApiResponse<Void>> handleResourceNotFound(RuntimeException ex) {
         return errorResponse(HttpStatus.NOT_FOUND, ex.getMessage());
@@ -30,7 +35,9 @@ public class GlobalExceptionHandler {
             ResourceAlreadyExistsException.class,
             CustomerAlreadyExistException.class,
             CustomerAlreadyActiveException.class,
-            CustomerAlreadyInactiveException.class
+            CustomerAlreadyInactiveException.class,
+            CategoryAlreadyExistsException.class,
+            CategoryInUseException.class
     })
     public ResponseEntity<ApiResponse<Void>> handleConflict(RuntimeException ex) {
         return errorResponse(HttpStatus.CONFLICT, ex.getMessage());
@@ -69,6 +76,11 @@ public class GlobalExceptionHandler {
     @ExceptionHandler(InvalidRefreshTokenException.class)
     public ResponseEntity<ApiResponse<Void>> handleInvalidRefreshToken(InvalidRefreshTokenException ex) {
         return errorResponse(HttpStatus.UNAUTHORIZED, ex.getMessage());
+    }
+
+    @ExceptionHandler(DataIntegrityViolationException.class)
+    public ResponseEntity<ApiResponse<Void>> handleDataIntegrity(DataIntegrityViolationException ex) {
+        return errorResponse(HttpStatus.CONFLICT, "The request conflicts with existing data");
     }
 
     @ExceptionHandler(AccessDeniedException.class)

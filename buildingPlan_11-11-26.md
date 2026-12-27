@@ -71,6 +71,8 @@ Build this phase in small steps so the existing owner, shop, and customer APIs c
 
 **Complete when:** Duplicate names within a shop and cross-shop access are rejected; a category in use cannot be deleted; validation and endpoint behavior are covered; other modules use the category service boundary rather than its repository.
 
+**Status:** Implemented in the working tree. Category CRUD is shop-scoped and authenticated, category names are normalized and unique within a shop, the database has a `(shop_id, normalized_name)` constraint, and focused integration tests cover same-shop duplicates, cross-shop names, cross-owner denial, pagination, update, and delete. Delete-in-use protection becomes enforceable when the Product module is implemented.
+
 ### Phase 4 — Build Product and inventory foundation
 
 **Build:** Add `product` package with entity, create/update/search DTOs, response DTO, mapper, repository, service interface/implementation, controller, and tests. A product belongs to one shop and one category from that same shop. Include name, selling price, quantity, and status (`ACTIVE`, `OUT_OF_STOCK`, `DISCONTINUED`) as defined in the domain model. Validate price > 0 and quantity ≥ 0. Support search by name, category filtering, and pagination. Prevent deletion if the product has bill history; use a discontinued state when preserving history is required.

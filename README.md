@@ -15,12 +15,13 @@ Implemented:
 - Logout and logout-all
 - Owner/shop/customer authorization boundaries
 - Customer create/list/search/update/activate/deactivate APIs
+- Shop-scoped category create/list/detail/update/delete APIs
+- Database and application normalized category-name uniqueness
 
-Backend tests: 17 passing.
+Backend tests: 24 passing.
 
 Not implemented yet:
 
-- Category module
 - Product and inventory module
 - Billing and stock checkout
 - Bill history
@@ -134,6 +135,12 @@ This creates:
 
 Apply it against the existing `owner` table. Production JPA mode is `validate`, so startup will fail instead of silently creating or changing the schema.
 
+When deploying the Category module, also apply:
+
+[backend/src/main/resources/db/manual/V2__category_table.sql](backend/src/main/resources/db/manual/V2__category_table.sql)
+
+This creates the shop-scoped category table and `(shop_id, normalized_name)` uniqueness constraint.
+
 ## 4. Enable secure refresh cookies
 
 Manually set in production:
@@ -209,129 +216,24 @@ Before release:
 
 # Recommended Next Backend Step
 
-Implement the **Category vertical slice** before Product and Inventory.
+Implement the **Product and inventory foundation** after Category.
 
-## Category API plan
+Category vertical slice is complete. Product implementation will add category deletion protection by checking whether products reference a category.
 
-### 1. Domain entity
+## Product and inventory plan
 
-Create `category` package files:
+Create `product` files for entity, DTOs, mapper, repository, service, controller, and tests.
 
-- `entity/Category.java`
-- `dto/CategoryRequest.java`
-- `dto/UpdateCategoryRequest.java`
-- `dto/CategoryResponse.java`
-- `mapper/CategoryMapper.java`
-- `repository/CategoryRepository.java`
-- `service/CategoryService.java`
-- `service/impl/CategoryServiceImpl.java`
-- `controller/CategoryController.java`
+The product model must:
 
-`Category` fields:
+- Belong to exactly one shop.
+- Reference a category from the same shop.
+- Use `ACTIVE`, `OUT_OF_STOCK`, or `DISCONTINUED` status.
+- Require a selling price greater than zero.
+- Require quantity greater than or equal to zero.
+- Support name search, category filtering, and pagination.
+- Use pessimistic or optimistic locking for stock changes.
+- Transition to `OUT_OF_STOCK` at quantity zero.
+- Prevent hard deletion when bill history references the product.
 
-- `id`
-- `shop`
-- `name`
-- inherited `createdAt` and `updatedAt`
-
-Rules:
-
-- Category name is trimmed and normalized for comparisons.
-- Category names are unique within one shop.
-- Category names may repeat across different shops.
-- A category in use by products cannot be deleted.
-- The name cannot be blank.
-
-### 2. REST contract
-
-Use shop-scoped routes:
-
-```text
-POST   /api/shops/{shopId}/categories
-GET    /api/shops/{shopId}/categories
-GET    /api/shops/{shopId}/categories/{categoryId}
-PUT    /api/shops/{shopId}/categories/{categoryId}
-DELETE /api/shops/{shopId}/categories/{categoryId}
-```
-
-Suggested request:
-
-```json
-{
-  "name": "Dairy"
-}
-```
-
-Suggested response:
-
-```json
-{
-  "id": 1,
-  "name": "Dairy",
-  "createdAt": "...",
-  "updatedAt": "..."
-}
-```
-
-### 3. Authorization
-
-The controller must:
-
-1. Read the authenticated owner principal.
-2. Confirm the path shop belongs to that owner.
-3. Confirm every category belongs to that same shop.
-4. Delegate only after ownership is established.
-
-Cross-owner shop/category access must not expose another owner's category.
-
-### 4. Exceptions
-
-Map:
-
-- Validation failure -> 400
-- Missing/wrong-shop category -> 404
-- Duplicate name -> 409
-- Category in use -> 409
-
-Use category-specific exceptions or shared conflict/not-found exceptions consistently.
-
-### 5. Persistence
-
-Add a unique database constraint for `(shop_id, normalized_name)` rather than relying only on application checks.
-
-Repository operations:
-
-- Shop-scoped category lookup
-- Shop-scoped existence check for normalized name
-- Paginated shop-scoped category list
-- Product-reference check before delete
-
-### 6. Tests
-
-Add focused MockMvc integration tests for:
-
-- Create category
-- Duplicate category name in the same shop
-- Same name allowed in another shop
-- Cross-owner create/get/update/delete denied
-- Paginated list scoped to the owner's shop
-- Get/update/delete unknown category
-- Delete category without products
-- Delete category with products rejected
-
-The category tests should use the real login-issued session token, H2 test profile, and transaction rollback.
-
-### 7. Verification
-
-Run:
-
-```powershell
-.\backend\mvnw.cmd -f .\backend\pom.xml test
-```
-
-Exit criteria:
-
-- All category endpoints are authenticated and shop-scoped.
-- Duplicate names are protected by both service logic and database constraint.
-- Category deletion cannot leave orphaned product references.
-- Existing owner/shop/customer/authentication tests remain passing.
+Verify each product route against the authenticated owner's shop before reaching the service. Product sale/stock operations must be transactional and must never allow negative quantity.

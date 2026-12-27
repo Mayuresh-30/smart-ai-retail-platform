@@ -6,7 +6,7 @@ This document records what exists in the backend today, how its pieces work toge
 
 Version 1 is for a shop owner to manage one shop, its products, categories, and saved customers; create bills; update stock after sales; and review sales and bill history. Saved customer management remains part of Version 1. Billing should support both a saved customer and a walk-in bill, as described in the business requirements.
 
-The backend currently provides owner registration/profile, shop, customer, and authentication APIs. Category, product, billing, inventory, analytics, and frontend flows are not implemented yet.
+The backend currently provides owner registration/profile, shop, customer, category, and authentication APIs. Product, billing, inventory, analytics, and frontend flows are not implemented yet.
 
 ## 2. What is built today
 
@@ -155,14 +155,14 @@ AI recommendations and forecasting are later roadmap work, not a prerequisite fo
 - **Error responses completed:** the global handler maps missing resources to 404, duplicate/conflicting customer states to 409, and request validation failures to 400.
 - **Customer API tests completed:** MockMvc integration tests use the H2 `test` profile and verify the customer lifecycle, pagination/search, validation, missing resources, and shop isolation.
 - **Test isolation improved:** the application context smoke test now also uses the H2 `test` profile; the full suite no longer depends on local MySQL availability.
-- **Authentication phase completed:** owner registration uses BCrypt; login at `/api/auth/login` issues a 15-minute signed bearer token plus a rotating HttpOnly refresh cookie; protected owner/shop/customer routes enforce owner/shop boundaries. The full backend suite passes with 17 tests and no failures.
+- **Authentication phase completed:** owner registration uses BCrypt; login at `/api/auth/login` issues a 15-minute signed bearer token plus a rotating HttpOnly refresh cookie; protected owner/shop/customer routes enforce owner/shop boundaries. Authentication and existing API coverage passes.
+- **Category API slice completed:** category create/list/detail/update/delete routes are shop-scoped and authenticated; names are trimmed, whitespace/case normalized, unique within a shop, and unique at the database constraint level. The category test slice has 7 passing integration tests.
 - **Owner identifier decision:** a consistent production-ready public owner ID (such as UUID/ULID) is desired, but deferred until after Phase 7 in the build plan. Keep current sequential database IDs for now; do not mix this identifier migration into the authentication phase.
 
 ## 7. Empty planned modules
 
 These backend package folders currently have no implementation files:
 
-- `backend/src/main/java/com/smart_ai_retail_platform/backend/category/`
 - `backend/src/main/java/com/smart_ai_retail_platform/backend/product/`
 - `backend/src/main/java/com/smart_ai_retail_platform/backend/billing/`
 - `backend/src/main/java/com/smart_ai_retail_platform/backend/analytics/`
