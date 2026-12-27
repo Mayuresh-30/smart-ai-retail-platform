@@ -2,6 +2,7 @@ package com.smart_ai_retail_platform.backend.shop.service.impl;
 
 import com.smart_ai_retail_platform.backend.common.exception.ResourceAlreadyExistsException;
 import com.smart_ai_retail_platform.backend.common.exception.ResourceNotFoundException;
+import com.smart_ai_retail_platform.backend.common.exception.ShopNotFoundException;
 import com.smart_ai_retail_platform.backend.owner.entity.Owner;
 import com.smart_ai_retail_platform.backend.owner.repository.OwnerRepository; // Assumed repository name
 import com.smart_ai_retail_platform.backend.shop.dto.CreateShopRequest;
@@ -72,5 +73,12 @@ public class ShopServiceImpl implements ShopService {
         // 3. Save modifications within transactional snapshot dirty-checking boundary
         Shop updatedShop = shopRepository.save(shop);
         return shopMapper.toResponse(updatedShop);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public void verifyShopBelongsToOwner(Long shopId, Long ownerId) {
+        shopRepository.findByIdAndOwnerId(shopId, ownerId)
+                .orElseThrow(() -> new ShopNotFoundException(shopId));
     }
 }

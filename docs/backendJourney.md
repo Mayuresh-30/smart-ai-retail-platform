@@ -6,7 +6,7 @@ This document records what exists in the backend today, how its pieces work toge
 
 Version 1 is for a shop owner to manage one shop, its products, categories, and saved customers; create bills; update stock after sales; and review sales and bill history. Saved customer management remains part of Version 1. Billing should support both a saved customer and a walk-in bill, as described in the business requirements.
 
-The backend currently provides owner, shop, and customer REST APIs. Product, category, billing, inventory, analytics, authentication, and frontend flows are not implemented yet.
+The backend currently provides owner registration/profile, shop, customer, and authentication APIs. Category, product, billing, inventory, analytics, and frontend flows are not implemented yet.
 
 ## 2. What is built today
 
@@ -16,10 +16,10 @@ The backend currently provides owner, shop, and customer REST APIs. Product, cat
 |---|---|
 | `backend/src/main/java/com/smart_ai_retail_platform/backend/BackendApplication.java` | Spring Boot entry point; starts the backend application. |
 | `backend/src/main/java/com/smart_ai_retail_platform/backend/config/JpaConfig.java` | Enables Spring Data JPA auditing for entity timestamps. |
-| `backend/src/main/java/com/smart_ai_retail_platform/backend/config/SecurityConfig.java` | Configures BCrypt password encoding and the current Spring Security filter chain. Requests are presently permitted without authentication; this is not the final JWT security design. |
+| `backend/src/main/java/com/smart_ai_retail_platform/backend/config/SecurityConfig.java` | Configures BCrypt, stateless sessions, public registration/login routes, authenticated protected routes, and the JWT filter. |
 | `backend/src/main/java/com/smart_ai_retail_platform/backend/common/shared/BaseEntity.java` | Shared ID, `createdAt`, and `updatedAt` fields inherited by entities. |
 | `backend/src/main/java/com/smart_ai_retail_platform/backend/common/response/ApiResponse.java` | Common API response envelope: success flag, message, data, and timestamp. |
-| `backend/src/main/java/com/smart_ai_retail_platform/backend/common/exception/GlobalExceptionHandler.java` | Maps missing resources to 404, duplicate/conflicting states to 409, and Bean Validation/constraint failures to 400 using the common API response envelope. Add mappings as new modules define expected errors. |
+| `backend/src/main/java/com/smart_ai_retail_platform/backend/common/exception/GlobalExceptionHandler.java` | Maps missing resources to 404, duplicate/conflicting states to 409, validation failures to 400, bad credentials to 401, and in-controller authorization failures to 403 using the common API response envelope. |
 | `backend/src/main/java/com/smart_ai_retail_platform/backend/common/exception/ResourceNotFoundException.java` | General missing-resource exception. |
 | `backend/src/main/java/com/smart_ai_retail_platform/backend/common/exception/ResourceAlreadyExistsException.java` | General duplicate/conflict exception. |
 | `backend/src/main/java/com/smart_ai_retail_platform/backend/common/exception/ShopNotFoundException.java` | Shop-specific missing-resource exception. |
@@ -43,11 +43,13 @@ The backend currently provides owner, shop, and customer REST APIs. Product, cat
 | `backend/src/main/java/com/smart_ai_retail_platform/backend/owner/dto/UpdateOwnerRequest.java` | Validated editable owner fields. |
 | `backend/src/main/java/com/smart_ai_retail_platform/backend/owner/dto/OwnerResponse.java` | Public owner response shape. |
 
+Owner creation (`POST /api/owners`) is public registration. Owner read/update routes require a JWT and verify the path owner ID matches the authenticated owner.
+
 ### Shop module
 
 | File | Purpose |
 |---|---|
-| `backend/src/main/java/com/smart_ai_retail_platform/backend/shop/controller/ShopController.java` | REST endpoints to create, fetch, and update a shop at `/api/owners/{ownerId}/shop`. |
+| `backend/src/main/java/com/smart_ai_retail_platform/backend/shop/controller/ShopController.java` | REST endpoints to create, fetch, and update a shop at `/api/owners/{ownerId}/shop`; each verifies the authenticated owner matches the path owner. |
 | `backend/src/main/java/com/smart_ai_retail_platform/backend/shop/service/ShopService.java` | Shop use-case contract. |
 | `backend/src/main/java/com/smart_ai_retail_platform/backend/shop/service/impl/ShopServiceImpl.java` | Finds the owner, enforces one shop per owner, and implements shop create/read/update. |
 | `backend/src/main/java/com/smart_ai_retail_platform/backend/shop/repository/ShopRepository.java` | JPA persistence and queries by owner. |
@@ -57,13 +59,14 @@ The backend currently provides owner, shop, and customer REST APIs. Product, cat
 | `backend/src/main/java/com/smart_ai_retail_platform/backend/shop/dto/UpdateShopRequest.java` | Validated editable shop fields. |
 | `backend/src/main/java/com/smart_ai_retail_platform/backend/shop/dto/ShopResponse.java` | Shop response, including owner summary and timestamps. |
 | `backend/src/main/java/com/smart_ai_retail_platform/backend/shop/dto/OwnerSummaryResponse.java` | Owner details embedded in a shop response. |
+| `backend/src/main/java/com/smart_ai_retail_platform/backend/shop/service/ShopService.java` | Includes the shop ownership check used by shop-scoped customer routes. |
 
 ### Customer module
 
 | File | Purpose |
 |---|---|
 | `backend/src/main/java/com/smart_ai_retail_platform/backend/customer/entity/Customer.java` | Saved customer entity belonging to a shop; includes name, phone, and active status. |
-| `backend/src/main/java/com/smart_ai_retail_platform/backend/customer/controller/CustomerController.java` | Shop-scoped REST API for customer create, get, paginated list/search, update, activate, and deactivate operations under `/api/shops/{shopId}/customers`. |
+| `backend/src/main/java/com/smart_ai_retail_platform/backend/customer/controller/CustomerController.java` | JWT-protected, shop-scoped API for customer create, get, paginated list/search, update, activate, and deactivate operations under `/api/shops/{shopId}/customers`. It verifies the shop belongs to the authenticated owner before delegating. |
 | `backend/src/main/java/com/smart_ai_retail_platform/backend/customer/service/CustomerService.java` | Declares customer create, get, paginated list, search, update, activate, and deactivate operations. |
 | `backend/src/main/java/com/smart_ai_retail_platform/backend/customer/service/impl/CustomerServiceImpl.java` | Implements those operations, scopes reads to a shop, and uses active/inactive status rather than deleting customers. |
 | `backend/src/main/java/com/smart_ai_retail_platform/backend/customer/repository/CustomerRepository.java` | JPA persistence, shop-scoped lookups and paging, and search by customer name or phone. |
@@ -72,21 +75,46 @@ The backend currently provides owner, shop, and customer REST APIs. Product, cat
 | `backend/src/main/java/com/smart_ai_retail_platform/backend/customer/dto/CustomerUpdateRequest.java` | Validated input for editing customer details. |
 | `backend/src/main/java/com/smart_ai_retail_platform/backend/customer/dto/CustomerResponse.java` | Customer data returned by customer use cases. |
 
+### Authentication module
+
+| File | Purpose |
+|---|---|
+| `backend/src/main/java/com/smart_ai_retail_platform/backend/auth/controller/AuthController.java` | Public login/refresh endpoints and authenticated logout/logout-all endpoints. |
+| `backend/src/main/java/com/smart_ai_retail_platform/backend/auth/dto/LoginRequest.java` | Validated email/password login input. |
+| `backend/src/main/java/com/smart_ai_retail_platform/backend/auth/dto/LoginResponse.java` | Access token, token type, expiry seconds, and safe owner response. |
+| `backend/src/main/java/com/smart_ai_retail_platform/backend/auth/principal/OwnerPrincipal.java` | Authenticated principal carrying the internal owner ID and email, with no application roles in the single-owner-role Version 1 design. |
+| `backend/src/main/java/com/smart_ai_retail_platform/backend/auth/service/AuthService.java` | Authenticates credentials through Spring Security, creates revocable sessions, issues refresh credentials, and handles logout. |
+| `backend/src/main/java/com/smart_ai_retail_platform/backend/auth/service/JwtTokenService.java` | Signs and verifies short-lived JWTs; subject is the internal owner ID and `sid` identifies its server-side session. |
+| `backend/src/main/java/com/smart_ai_retail_platform/backend/auth/entity/AuthSession.java`, `AuthRefreshToken.java`, and their repositories | Persist session/refresh expiry and revocation state for logout, rotation, reuse detection, and bearer-token validation. |
+| `backend/src/main/java/com/smart_ai_retail_platform/backend/auth/service/LoginRateLimitService.java` | Applies database-backed account and IP login attempt limits and removes expired counters. |
+| `backend/src/main/java/com/smart_ai_retail_platform/backend/auth/service/OwnerUserDetailsService.java` | Loads owner credentials by email for login and resolves an owner ID from a verified token. |
+| `backend/src/main/java/com/smart_ai_retail_platform/backend/auth/service/OwnerAuthorizationService.java` | Rejects owner routes whose owner ID differs from the authenticated owner. |
+| `backend/src/main/java/com/smart_ai_retail_platform/backend/auth/security/JwtAuthenticationFilter.java` | Reads bearer tokens, verifies signature/expiry and active session state, loads the owner principal, and sets Spring Security's request authentication. Invalid/expired/revoked tokens receive 401. |
+| `backend/src/main/java/com/smart_ai_retail_platform/backend/auth/security/ApiSecurityErrorHandler.java` | Returns consistent `ApiResponse` JSON for filter-chain 401 authentication failures and 403 authorization failures. |
+
 ### Configuration and tests
 
 | File | Purpose |
 |---|---|
-| `backend/src/main/resources/application.yml` | Names the application and activates the `dev` profile by default. |
+| `backend/src/main/resources/application.yml` | Names the application, activates the `dev` profile by default, requires `SMART_RETAIL_JWT_SECRET`, and reads optional `SMART_RETAIL_JWT_EXPIRATION_MS` (default 900000 ms). |
 | `backend/src/main/resources/application-dev.yml` | Local MySQL and JPA development settings. Keep credentials out of committed configuration and load them from environment variables. |
 | `backend/src/main/resources/application-test.yml` | H2 in-memory database settings for tests. |
 | `backend/src/main/resources/application-prod.yml` | Production profile configuration; review and complete its environment-specific settings before deployment. |
 | `backend/src/test/java/com/smart_ai_retail_platform/backend/BackendApplicationTests.java` | Basic application context loading test using the H2 `test` profile, so it does not require local MySQL. |
 | `backend/src/test/java/com/smart_ai_retail_platform/backend/customer/controller/CustomerControllerTest.java` | H2-backed MockMvc integration tests for customer create, list/search pagination, get, update, activate/deactivate, validation errors, missing resources, and shop scoping. Test data rolls back after each test. |
+| `backend/src/test/java/com/smart_ai_retail_platform/backend/auth/controller/AuthControllerTest.java` | H2-backed integration tests for registration, login throttling, logout/revocation, invalid credentials, absent/invalid/expired/tampered tokens, own-resource access, and cross-owner denial. |
 | `backend/src/test/java/com/smart_ai_retail_platform/backend/owner/service/OwnerServiceTest.java` | Spring integration test that checks owner audit timestamps on creation. |
 
 ## 3. How the current request flow works
 
-For owner, shop, and customer operations, the implemented flow is:
+For registration and login, the implemented flow is:
+
+1. `POST /api/owners` validates registration data and delegates to `OwnerService`, which normalizes the email and stores the password with BCrypt.
+2. `POST /api/auth/login` authenticates the email/password through Spring Security's provider, applies per-account and per-IP throttling, creates a server-side session, returns a signed 15-minute JWT, and sets an HttpOnly refresh cookie. The JWT subject is the internal owner database ID, and its session ID is checked on protected requests; it contains no password or sensitive profile data.
+3. Protected requests send `Authorization: Bearer <token>`. The JWT filter verifies its signature, expiry, and active session, reloads the owner, and sets an `OwnerPrincipal` for the request.
+4. `POST /api/auth/refresh` rotates the HttpOnly refresh credential and issues a new access JWT. `POST /api/auth/logout` revokes the current session and its refresh records; `POST /api/auth/logout-all` revokes all sessions and refresh records for that owner.
+
+For protected owner, shop, and customer operations, the request flow is:
 
 1. A REST controller receives a request and validates its DTO with Bean Validation.
 2. The controller calls a service interface; the service implementation applies business rules inside a transaction.
@@ -95,7 +123,9 @@ For owner, shop, and customer operations, the implemented flow is:
 5. The controller returns an `ApiResponse` with an appropriate HTTP status.
 6. Exceptions are intended to be converted into consistent error responses by `GlobalExceptionHandler`.
 
-Customer routes are rooted at `/api/shops/{shopId}/customers`. The collection GET lists customers by page, and accepts an optional `query` parameter to search by name or phone. Individual reads and changes pass both shop and customer IDs into the service, which scopes customer access to that shop. Activate/deactivate are state transitions rather than hard deletion. The controller tests use MockMvc and the H2 `test` profile to verify the HTTP contract without relying on local MySQL data.
+Owner/shop routes check the path owner ID against the verified principal. Customer routes are rooted at `/api/shops/{shopId}/customers`; before service calls, the controller asks `ShopService` to confirm the shop belongs to that principal. A mismatch on owner routes returns 403; a shop not owned by the principal returns 404. Customer list/search is paginated and supports `query` for name/phone. Activate/deactivate are state changes rather than hard deletion. Authentication and customer API tests use MockMvc and H2.
+
+The application does not keep an HTTP session, but it does persist revocable authentication-session records. Access tokens expire after 15 minutes by default. Set `SMART_RETAIL_JWT_SECRET` to a new Base64-encoded cryptographically random key of at least 32 bytes before starting the app; the application has no committed fallback. Because the previous key was committed, rotate it in every environment and reject tokens signed with it. Apply `backend/src/main/resources/db/manual/V1__auth_security_tables.sql` before deploying to a database that is not managed by the development/test Hibernate schema settings. The test-profile key must never be used outside tests.
 
 ## 4. Current domain relationships
 
@@ -103,6 +133,7 @@ Customer routes are rooted at `/api/shops/{shopId}/customers`. The collection GE
 - A `Shop` has many `Customer` records; each customer has a required `shop_id`.
 - `Owner`, `Shop`, and `Customer` inherit generated ID and audit timestamp fields from `BaseEntity`.
 - Owner passwords are encoded with BCrypt before persistence.
+- A signed JWT identifies the owner by the current internal database ID. A later public UUID/ULID identifier is still deferred until after Phase 7 in the build plan.
 
 Product, Category, Bill, BillItem, payment, and inventory entities and relationships have not been implemented yet. Follow the requirements and database design docs when adding them.
 
@@ -110,12 +141,11 @@ Product, Category, Bill, BillItem, payment, and inventory entities and relations
 
 Recommended sequence, preserving the modular monolith boundaries:
 
-1. **Authentication and owner-scoped authorization:** build registration/login/JWT in steps, then ensure every owner/shop/customer request is limited to the authenticated owner's shop. Current security permits all requests, so this is the next active phase.
-2. **Build Category:** create entity, DTOs, mapper, repository, service, controller, and tests; enforce category-name uniqueness within a shop.
-3. **Build Product and inventory fields:** add shop/category relationships, validated prices and quantities, search/filter/pagination, and safe stock updates.
-4. **Build Billing:** add Bill and BillItem domain objects, checkout endpoints and services, CASH/UPI payment selection, optional saved-customer association for walk-ins, and immutable bill history. Persist a bill and reduce stock atomically; reject checkout when stock is insufficient. Keep bill descriptions/prices as sale-time snapshots so later product edits do not rewrite past bills.
-5. **Build bill history and Dashboard:** add date/customer/number filters and pagination for bills, then aggregate revenue, bill counts, low stock, best sellers, and recent bills.
-6. **Connect the frontend:** build the responsive owner workflow against the backend APIs after their request/response contracts are defined.
+1. **Build Category:** create entity, DTOs, mapper, repository, service, controller, and tests; enforce category-name uniqueness within a shop.
+2. **Build Product and inventory fields:** add shop/category relationships, validated prices and quantities, search/filter/pagination, and safe stock updates.
+3. **Build Billing:** add Bill and BillItem domain objects, checkout endpoints and services, CASH/UPI payment selection, optional saved-customer association for walk-ins, and immutable bill history. Persist a bill and reduce stock atomically; reject checkout when stock is insufficient. Keep bill descriptions/prices as sale-time snapshots so later product edits do not rewrite past bills.
+4. **Build bill history and Dashboard:** add date/customer/number filters and pagination for bills, then aggregate revenue, bill counts, low stock, best sellers, and recent bills.
+5. **Connect the frontend:** build the responsive owner workflow against the backend APIs after their request/response contracts are defined.
 
 AI recommendations and forecasting are later roadmap work, not a prerequisite for the Version 1 retail workflow.
 
@@ -123,20 +153,18 @@ AI recommendations and forecasting are later roadmap work, not a prerequisite fo
 
 - **Customer API slice completed:** added shop-scoped customer HTTP routes for create, get, paginated list/search, update, activate, and deactivate.
 - **Error responses completed:** the global handler maps missing resources to 404, duplicate/conflicting customer states to 409, and request validation failures to 400.
-- **Customer API tests completed:** MockMvc integration tests use the H2 `test` profile and verify the customer lifecycle, pagination/search, validation, missing resources, and shop isolation. The full backend test suite passed with 6 tests and no failures.
+- **Customer API tests completed:** MockMvc integration tests use the H2 `test` profile and verify the customer lifecycle, pagination/search, validation, missing resources, and shop isolation.
 - **Test isolation improved:** the application context smoke test now also uses the H2 `test` profile; the full suite no longer depends on local MySQL availability.
-- **Authentication phase planned:** the next implementation work is registration/login, JWT validation, and checking the authenticated owner's identity against existing owner/shop/customer route IDs. The detailed sequence is in `buildingPlan_11-11-26.md`.
+- **Authentication phase completed:** owner registration uses BCrypt; login at `/api/auth/login` issues a 15-minute signed bearer token plus a rotating HttpOnly refresh cookie; protected owner/shop/customer routes enforce owner/shop boundaries. The full backend suite passes with 17 tests and no failures.
 - **Owner identifier decision:** a consistent production-ready public owner ID (such as UUID/ULID) is desired, but deferred until after Phase 7 in the build plan. Keep current sequential database IDs for now; do not mix this identifier migration into the authentication phase.
 
 ## 7. Empty planned modules
 
 These backend package folders currently have no implementation files:
 
-- `backend/src/main/java/com/smart_ai_retail_platform/backend/auth/`
 - `backend/src/main/java/com/smart_ai_retail_platform/backend/category/`
 - `backend/src/main/java/com/smart_ai_retail_platform/backend/product/`
 - `backend/src/main/java/com/smart_ai_retail_platform/backend/billing/`
 - `backend/src/main/java/com/smart_ai_retail_platform/backend/analytics/`
-- `backend/src/main/java/com/smart_ai_retail_platform/backend/security/`
 
 The `frontend/` folder is also empty. These are planned work areas, not currently functioning features.

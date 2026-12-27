@@ -17,5 +17,7 @@ public interface ShopService {
             UpdateShopRequest request
     );
 
+    void verifyShopBelongsToOwner(Long shopId, Long ownerId);
+
 }
 

@@ -1,4 +1,13 @@
 # Read Me First
+
+## Authentication configuration
+
+The backend requires `SMART_RETAIL_JWT_SECRET` at startup. Supply a newly generated Base64-encoded random key containing at least 32 bytes through the environment or a secret manager; there is no source-controlled fallback. `SMART_RETAIL_JWT_EXPIRATION_MS` is optional and defaults to 900000 ms (15 minutes). Rotate the previously committed JWT secret in every environment and treat tokens signed by it as compromised.
+
+Login failures are limited per normalized account and source IP. The configured defaults are five account attempts and twenty IP attempts per 15-minute window. Authenticated `POST /api/auth/logout` revokes the current session; `POST /api/auth/logout-all` revokes all sessions for the owner. There is no refresh-token endpoint; sign in again after access-token expiry.
+
+Development and test profiles create the authentication tables through their existing Hibernate schema settings. Before deploying with a database whose schema is not automatically updated, apply `src/main/resources/db/manual/V1__auth_security_tables.sql`.
+
 The following was discovered as part of building this project:
 
 * The original package name 'com.smart-ai-retail-platform.backend' is invalid and this project uses 'com.smart_ai_retail_platform.backend' instead.

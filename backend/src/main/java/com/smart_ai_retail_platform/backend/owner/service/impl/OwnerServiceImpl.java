@@ -15,6 +15,8 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.util.Locale;
+
 @Service
 @Slf4j
 @RequiredArgsConstructor
@@ -26,9 +28,10 @@ public class OwnerServiceImpl implements OwnerService {
     @Transactional
     @Override
     public OwnerResponse createOwner(CreateOwnerRequest request) {
-        log.info("Creating owner with email: {}", request.getEmail());
+        String normalizedEmail = request.getEmail().trim().toLowerCase(Locale.ROOT);
+        log.info("Creating owner with email: {}", normalizedEmail);
 
-        if (ownerRepository.existsByEmail(request.getEmail())) {
+        if (ownerRepository.existsByEmail(normalizedEmail)) {
             throw new ResourceAlreadyExistsException("Email already exists");
         }
 
@@ -38,6 +41,7 @@ public class OwnerServiceImpl implements OwnerService {
 
         // Map DTO to Entity
         Owner owner = ownerMapper.toEntity(request);
+        owner.setEmail(normalizedEmail);
         owner.setPassword(passwordEncoder.encode(request.getPassword()));
         // Save - createdAt and updatedAt will be auto-set
         Owner savedOwner = ownerRepository.save(owner);

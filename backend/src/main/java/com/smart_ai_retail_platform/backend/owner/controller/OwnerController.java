@@ -1,6 +1,8 @@
 package com.smart_ai_retail_platform.backend.owner.controller;
 
 import com.smart_ai_retail_platform.backend.common.response.ApiResponse;
+import com.smart_ai_retail_platform.backend.auth.principal.OwnerPrincipal;
+import com.smart_ai_retail_platform.backend.auth.service.OwnerAuthorizationService;
 import com.smart_ai_retail_platform.backend.owner.dto.CreateOwnerRequest;
 import com.smart_ai_retail_platform.backend.owner.dto.OwnerResponse;
 import com.smart_ai_retail_platform.backend.owner.dto.UpdateOwnerRequest;
@@ -9,6 +11,7 @@ import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
 
 @RestController
@@ -17,6 +20,7 @@ import org.springframework.web.bind.annotation.*;
 public class OwnerController {
 
     private final OwnerService ownerService;
+    private final OwnerAuthorizationService ownerAuthorizationService;
 
     @PostMapping
     public ResponseEntity<ApiResponse<OwnerResponse>> createOwner(
@@ -30,8 +34,10 @@ public class OwnerController {
 
     @GetMapping("/{ownerId}")
     public ResponseEntity<ApiResponse<OwnerResponse>> getOwner(
-            @PathVariable Long ownerId
+            @PathVariable Long ownerId,
+            @AuthenticationPrincipal OwnerPrincipal principal
     ) {
+        ownerAuthorizationService.requireOwner(ownerId, principal.getOwnerId());
         OwnerResponse response = ownerService.getOwner(ownerId);
         return ResponseEntity
                 .ok(new ApiResponse<>(true, "Owner Fetched Successfully", response));
@@ -40,8 +46,10 @@ public class OwnerController {
     @PutMapping("/{ownerId}")
     public ResponseEntity<ApiResponse<OwnerResponse>> updateOwner(
             @PathVariable Long ownerId,
-            @Valid @RequestBody UpdateOwnerRequest request
+            @Valid @RequestBody UpdateOwnerRequest request,
+            @AuthenticationPrincipal OwnerPrincipal principal
     ) {
+        ownerAuthorizationService.requireOwner(ownerId, principal.getOwnerId());
         OwnerResponse response = ownerService.updateOwner(ownerId, request);
         return ResponseEntity
                 .ok(new ApiResponse<>(true, "Owner Updated Successfully", response));
