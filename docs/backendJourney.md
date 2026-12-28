@@ -6,7 +6,7 @@ This document records what exists in the backend today, how its pieces work toge
 
 Version 1 is for a shop owner to manage one shop, its products, categories, and saved customers; create bills; update stock after sales; and review sales and bill history. Saved customer management remains part of Version 1. Billing should support both a saved customer and a walk-in bill, as described in the business requirements.
 
-The backend currently provides owner registration/profile, shop, customer, category, and authentication APIs. Product, billing, inventory, analytics, and frontend flows are not implemented yet.
+The backend currently provides owner registration/profile, shop, customer, category, product/inventory, and authentication APIs. Billing, bill history, analytics, and frontend flows are not implemented yet.
 
 ## 2. What is built today
 
@@ -75,6 +75,19 @@ Owner creation (`POST /api/owners`) is public registration. Owner read/update ro
 | `backend/src/main/java/com/smart_ai_retail_platform/backend/customer/dto/CustomerUpdateRequest.java` | Validated input for editing customer details. |
 | `backend/src/main/java/com/smart_ai_retail_platform/backend/customer/dto/CustomerResponse.java` | Customer data returned by customer use cases. |
 
+### Product and inventory module
+
+| File | Purpose |
+|---|---|
+| `backend/src/main/java/com/smart_ai_retail_platform/backend/product/entity/Product.java` and `ProductStatus.java` | Persist product details, shop/category ownership, price, quantity, and `ACTIVE`/`OUT_OF_STOCK`/`DISCONTINUED` state. |
+| `backend/src/main/java/com/smart_ai_retail_platform/backend/product/controller/ProductController.java` | Authenticated shop-scoped product create/get/list/search/filter/update/delete and stock/status routes. |
+| `backend/src/main/java/com/smart_ai_retail_platform/backend/product/service/ProductService.java` and `service/impl/ProductServiceImpl.java` | Apply product rules, validate same-shop categories through the Category service, maintain availability status, and lock stock before sales reductions. |
+| `backend/src/main/java/com/smart_ai_retail_platform/backend/product/repository/ProductRepository.java` | Shop-scoped product lookup, paginated search/filter, category-use checks, and pessimistic stock locking. |
+| `backend/src/main/java/com/smart_ai_retail_platform/backend/product/mapper/ProductMapper.java` | Map product requests and entities to safe response DTOs. |
+| `backend/src/main/java/com/smart_ai_retail_platform/backend/product/dto/` | Validated create/update/stock/status requests and product response shape. |
+| `backend/src/main/java/com/smart_ai_retail_platform/backend/product/exception/` | Product not-found and business-conflict errors mapped by the global handler. |
+| `backend/src/main/java/com/smart_ai_retail_platform/backend/product/service/impl/ProductCategoryUsageChecker.java` | Implements the Category module's usage-check boundary so a category in use cannot be deleted. |
+
 ### Authentication module
 
 | File | Purpose |
@@ -102,6 +115,7 @@ Owner creation (`POST /api/owners`) is public registration. Owner read/update ro
 | `backend/src/main/resources/application-prod.yml` | Production profile configuration; review and complete its environment-specific settings before deployment. |
 | `backend/src/test/java/com/smart_ai_retail_platform/backend/BackendApplicationTests.java` | Basic application context loading test using the H2 `test` profile, so it does not require local MySQL. |
 | `backend/src/test/java/com/smart_ai_retail_platform/backend/customer/controller/CustomerControllerTest.java` | H2-backed MockMvc integration tests for customer create, list/search pagination, get, update, activate/deactivate, validation errors, missing resources, and shop scoping. Test data rolls back after each test. |
+| `backend/src/test/java/com/smart_ai_retail_platform/backend/product/controller/ProductControllerTest.java` | H2-backed integration tests for product CRUD, search/filter/pagination, ownership and category boundaries, validation, stock/status transitions, overselling protection, and category deletion guards. |
 | `backend/src/test/java/com/smart_ai_retail_platform/backend/auth/controller/AuthControllerTest.java` | H2-backed integration tests for registration, login throttling, logout/revocation, invalid credentials, absent/invalid/expired/tampered tokens, own-resource access, and cross-owner denial. |
 | `backend/src/test/java/com/smart_ai_retail_platform/backend/owner/service/OwnerServiceTest.java` | Spring integration test that checks owner audit timestamps on creation. |
 
@@ -125,27 +139,27 @@ For protected owner, shop, and customer operations, the request flow is:
 
 Owner/shop routes check the path owner ID against the verified principal. Customer routes are rooted at `/api/shops/{shopId}/customers`; before service calls, the controller asks `ShopService` to confirm the shop belongs to that principal. A mismatch on owner routes returns 403; a shop not owned by the principal returns 404. Customer list/search is paginated and supports `query` for name/phone. Activate/deactivate are state changes rather than hard deletion. Authentication and customer API tests use MockMvc and H2.
 
-The application does not keep an HTTP session, but it does persist revocable authentication-session records. Access tokens expire after 15 minutes by default. Set `SMART_RETAIL_JWT_SECRET` to a new Base64-encoded cryptographically random key of at least 32 bytes before starting the app; the application has no committed fallback. Because the previous key was committed, rotate it in every environment and reject tokens signed with it. Apply `backend/src/main/resources/db/manual/V1__auth_security_tables.sql` before deploying to a database that is not managed by the development/test Hibernate schema settings. The test-profile key must never be used outside tests.
+The application does not keep an HTTP session, but it does persist revocable authentication-session records. Access tokens expire after 15 minutes by default. Set `SMART_RETAIL_JWT_SECRET` to a new Base64-encoded cryptographically random key of at least 32 bytes before starting the app; the application has no committed fallback. Because the previous key was committed, rotate it in every environment and reject tokens signed with it. For a manually managed production database, verify its current schema and apply the needed scripts in order: V1 auth tables, V2 category, then V3 product/inventory. Production JPA mode validates schema and will not create or update these tables. The test-profile key must never be used outside tests.
 
 ## 4. Current domain relationships
 
 - An `Owner` has at most one `Shop`; the shop owns the relationship through a unique `owner_id` foreign key.
 - A `Shop` has many `Customer` records; each customer has a required `shop_id`.
+- A `Shop` has many `Category` and `Product` records. Every product's database foreign key requires its category to belong to the same shop.
+- A `Product` stores a decimal selling price, non-negative quantity, and availability status. Stock reductions take a pessimistic row lock and reject insufficient stock.
 - `Owner`, `Shop`, and `Customer` inherit generated ID and audit timestamp fields from `BaseEntity`.
 - Owner passwords are encoded with BCrypt before persistence.
 - A signed JWT identifies the owner by the current internal database ID. A later public UUID/ULID identifier is still deferred until after Phase 7 in the build plan.
 
-Product, Category, Bill, BillItem, payment, and inventory entities and relationships have not been implemented yet. Follow the requirements and database design docs when adding them.
+Bill, BillItem, payment, and sales-history entities and relationships have not been implemented yet. Follow the requirements and database design docs when adding them.
 
 ## 5. What to build next
 
 Recommended sequence, preserving the modular monolith boundaries:
 
-1. **Build Category:** create entity, DTOs, mapper, repository, service, controller, and tests; enforce category-name uniqueness within a shop.
-2. **Build Product and inventory fields:** add shop/category relationships, validated prices and quantities, search/filter/pagination, and safe stock updates.
-3. **Build Billing:** add Bill and BillItem domain objects, checkout endpoints and services, CASH/UPI payment selection, optional saved-customer association for walk-ins, and immutable bill history. Persist a bill and reduce stock atomically; reject checkout when stock is insufficient. Keep bill descriptions/prices as sale-time snapshots so later product edits do not rewrite past bills.
-4. **Build bill history and Dashboard:** add date/customer/number filters and pagination for bills, then aggregate revenue, bill counts, low stock, best sellers, and recent bills.
-5. **Connect the frontend:** build the responsive owner workflow against the backend APIs after their request/response contracts are defined.
+1. **Build Billing:** add Bill and BillItem domain objects, checkout endpoints and services, CASH/UPI payment selection, optional saved-customer association for walk-ins, and immutable bill history. Persist a bill and reduce stock atomically; reject checkout when stock is insufficient. Keep bill descriptions/prices as sale-time snapshots so later product edits do not rewrite past bills.
+2. **Build bill history and Dashboard:** add date/customer/number filters and pagination for bills, then aggregate revenue, bill counts, low stock, best sellers, and recent bills.
+3. **Connect the frontend:** build the responsive owner workflow against the backend APIs after their request/response contracts are defined.
 
 AI recommendations and forecasting are later roadmap work, not a prerequisite for the Version 1 retail workflow.
 
@@ -157,13 +171,13 @@ AI recommendations and forecasting are later roadmap work, not a prerequisite fo
 - **Test isolation improved:** the application context smoke test now also uses the H2 `test` profile; the full suite no longer depends on local MySQL availability.
 - **Authentication phase completed:** owner registration uses BCrypt; login at `/api/auth/login` issues a 15-minute signed bearer token plus a rotating HttpOnly refresh cookie; protected owner/shop/customer routes enforce owner/shop boundaries. Authentication and existing API coverage passes.
 - **Category API slice completed:** category create/list/detail/update/delete routes are shop-scoped and authenticated; names are trimmed, whitespace/case normalized, unique within a shop, and unique at the database constraint level. The category test slice has 7 passing integration tests.
+- **Product and inventory API slice completed:** shop-scoped product CRUD, name search, category filtering, and pagination are implemented. Product categories must belong to the same shop; prices and quantities are validated; stock/status transitions are consistent; stock reductions use pessimistic locking and reject overselling. Product use now blocks category deletion. The product test slice has 8 passing integration tests.
 - **Owner identifier decision:** a consistent production-ready public owner ID (such as UUID/ULID) is desired, but deferred until after Phase 7 in the build plan. Keep current sequential database IDs for now; do not mix this identifier migration into the authentication phase.
 
 ## 7. Empty planned modules
 
 These backend package folders currently have no implementation files:
 
-- `backend/src/main/java/com/smart_ai_retail_platform/backend/product/`
 - `backend/src/main/java/com/smart_ai_retail_platform/backend/billing/`
 - `backend/src/main/java/com/smart_ai_retail_platform/backend/analytics/`
 

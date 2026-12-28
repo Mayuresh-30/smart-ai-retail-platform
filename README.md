@@ -17,12 +17,14 @@ Implemented:
 - Customer create/list/search/update/activate/deactivate APIs
 - Shop-scoped category create/list/detail/update/delete APIs
 - Database and application normalized category-name uniqueness
+- Shop-scoped product CRUD, name search, category filtering, and pagination
+- Product stock/status lifecycle with locked, non-negative stock reductions
+- Category deletion blocked while products reference it
 
-Backend tests: 24 passing.
+Backend tests: 32 passing.
 
 Not implemented yet:
 
-- Product and inventory module
 - Billing and stock checkout
 - Bill history
 - Dashboard analytics
@@ -141,6 +143,12 @@ When deploying the Category module, also apply:
 
 This creates the shop-scoped category table and `(shop_id, normalized_name)` uniqueness constraint.
 
+When deploying Product and inventory, apply:
+
+[backend/src/main/resources/db/manual/V3__product_inventory_tables.sql](backend/src/main/resources/db/manual/V3__product_inventory_tables.sql)
+
+Apply manual schema scripts in version order against the existing owner/shop tables. V3 adds the product table, stock/status checks and indexes, and a composite foreign key that ensures a product's category belongs to its shop. Production JPA mode is `validate`; it does not create missing tables.
+
 ## 4. Enable secure refresh cookies
 
 Manually set in production:
@@ -216,24 +224,20 @@ Before release:
 
 # Recommended Next Backend Step
 
-Implement the **Product and inventory foundation** after Category.
+Implement **Billing as an atomic checkout operation** using the completed Product and inventory APIs.
 
-Category vertical slice is complete. Product implementation will add category deletion protection by checking whether products reference a category.
+The Category and Product vertical slices are complete. Category deletion now checks product references; product/category/shop ownership is enforced in the application and database.
 
-## Product and inventory plan
+## Billing foundation plan
 
-Create `product` files for entity, DTOs, mapper, repository, service, controller, and tests.
+Create the `billing` module with bill and bill-item entities, request/response DTOs, repository, service, controller, and integration tests.
 
-The product model must:
+Checkout must:
 
-- Belong to exactly one shop.
-- Reference a category from the same shop.
-- Use `ACTIVE`, `OUT_OF_STOCK`, or `DISCONTINUED` status.
-- Require a selling price greater than zero.
-- Require quantity greater than or equal to zero.
-- Support name search, category filtering, and pagination.
-- Use pessimistic or optimistic locking for stock changes.
-- Transition to `OUT_OF_STOCK` at quantity zero.
-- Prevent hard deletion when bill history references the product.
+- Support CASH and UPI, saved customers and walk-in sales.
+- Derive the shop from the authenticated owner and verify every product/customer belongs to it.
+- Calculate totals from current server-side prices; never trust client-supplied prices or totals.
+- Save immutable bill/line snapshots (product name and price at sale time).
+- Decrease stock and persist the bill in one transaction, rejecting unavailable products and insufficient stock.
 
-Verify each product route against the authenticated owner's shop before reaching the service. Product sale/stock operations must be transactional and must never allow negative quantity.
+Before implementing checkout, settle the documented money rounding and concurrency-safe bill-number rules. Product deletion must also be protected from bill references once billing exists; until then the Product API supports deletion and category-use protection.

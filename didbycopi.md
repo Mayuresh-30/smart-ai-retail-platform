@@ -3,7 +3,7 @@
 **Date:** 27 December 2026  
 **Scope:** Pichhle request ke baad kiye gaye authentication/security changes, unka reason, request flow, database design, tests, learnings, aur production rollout.
 
-> **Short version:** Project mein registration, BCrypt password hashing, Spring Security login aur JWT-protected APIs already the. Authentication remediation ke baad signing key externalized hai, login attempts database-backed throttle hote hain, access JWT server-side session se bind hai, aur refresh-token rotation/logout/reuse detection implemented hai. Category vertical slice bhi complete hai. Full backend suite **24 tests** ke saath passing hai; production mein key rotation, DB migration, HTTPS/CORS aur frontend refresh integration abhi release work hai.
+> **Short version:** Project mein registration, BCrypt password hashing, Spring Security login aur JWT-protected APIs already the. Authentication remediation ke baad signing key externalized hai, login attempts database-backed throttle hote hain, access JWT server-side session se bind hai, aur refresh-token rotation/logout/reuse detection implemented hai. Category aur Product/inventory vertical slices complete hain. Full backend suite **32 tests** ke saath passing hai; production mein key rotation, DB migrations, HTTPS/CORS aur frontend refresh integration abhi release work hai.
 
 ## 1. Pehle project ki condition kya thi?
 
@@ -741,7 +741,7 @@ Naya owner account banaata hai → shop protected access ke baad create karta ha
 - Refresh aur auth-session rows ke liye scheduled cleanup added hai.
 - API CORS allowed origins ko environment se configure kiya gaya hai; credentials allowed hain aur `/api/**` paths par cookie/cross-origin support configured hai.
 - Reverse proxy ke liye forward-header strategy environment-controlled hai; default `none` hai aur trusted proxy setup mein framework mode set karna hoga.
-- Test suite ab 24 tests ke saath passing hai.
+- Test suite ab 32 tests ke saath passing hai.
 
 ## 10.17 Category vertical slice
 
@@ -754,6 +754,20 @@ Naya owner account banaata hai → shop protected access ke baad create karta ha
 - Database unique constraint `(shop_id, normalized_name)`.
 - Cross-owner shop/category access blocked.
 - Category CRUD ke liye 7 focused integration tests.
-- Clean full backend suite ab **24 tests** ke saath passing.
+- Clean full backend suite ab **32 tests** ke saath passing.
 
-Category deletion ke in-use check ko Product module ke saath wire karna baaki hai, kyunki abhi Product entity/repository project mein nahi hai.
+## 10.18 Product and inventory vertical slice
+
+28 December 2026 ko Category ke baad Product module implement hua:
+
+- Authenticated, shop-scoped product create/get/list/update/delete APIs.
+- Product name search, same-shop category filter, and pagination.
+- Product price/quantity validation and normalized display names.
+- Database composite foreign key ensures a product's category belongs to its shop.
+- Stock changes use pessimistic locking; insufficient reductions are rejected rather than allowing negative stock.
+- Quantity transitions maintain `ACTIVE`/`OUT_OF_STOCK`; `DISCONTINUED` remains discontinued through replenishment and can be explicitly reactivated only when stock exists.
+- Product references block category deletion.
+- Manual production schema migration added as `V3__product_inventory_tables.sql`.
+- Product integration coverage: 8 tests; full backend suite: 32 tests, passing.
+
+Next backend feature is atomic Billing/checkout. Product hard-delete protection against bill history must be added alongside Billing because bill tables do not exist yet.

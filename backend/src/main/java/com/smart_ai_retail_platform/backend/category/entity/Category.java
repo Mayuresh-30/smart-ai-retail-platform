@@ -7,6 +7,7 @@ import jakarta.persistence.Entity;
 import jakarta.persistence.EntityListeners;
 import jakarta.persistence.FetchType;
 import jakarta.persistence.ForeignKey;
+import jakarta.persistence.Index;
 import jakarta.persistence.JoinColumn;
 import jakarta.persistence.ManyToOne;
 import jakarta.persistence.Table;
@@ -23,6 +24,11 @@ import org.springframework.data.jpa.domain.support.AuditingEntityListener;
         uniqueConstraints = @UniqueConstraint(
                 name = "uk_category_shop_normalized_name",
                 columnNames = {"shop_id", "normalized_name"}
+        ),
+        indexes = @Index(
+                name = "uk_category_id_shop",
+                columnList = "id, shop_id",
+                unique = true
         )
 )
 @AllArgsConstructor

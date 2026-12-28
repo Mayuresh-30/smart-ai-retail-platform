@@ -5,10 +5,12 @@ import com.smart_ai_retail_platform.backend.category.dto.CategoryResponse;
 import com.smart_ai_retail_platform.backend.category.dto.CategoryUpdateRequest;
 import com.smart_ai_retail_platform.backend.category.entity.Category;
 import com.smart_ai_retail_platform.backend.category.exception.CategoryAlreadyExistsException;
+import com.smart_ai_retail_platform.backend.category.exception.CategoryInUseException;
 import com.smart_ai_retail_platform.backend.category.exception.CategoryNotFoundException;
 import com.smart_ai_retail_platform.backend.category.mapper.CategoryMapper;
 import com.smart_ai_retail_platform.backend.category.repository.CategoryRepository;
 import com.smart_ai_retail_platform.backend.category.service.CategoryService;
+import com.smart_ai_retail_platform.backend.category.service.CategoryUsageChecker;
 import com.smart_ai_retail_platform.backend.common.exception.ShopNotFoundException;
 import com.smart_ai_retail_platform.backend.shop.entity.Shop;
 import com.smart_ai_retail_platform.backend.shop.repository.ShopRepository;
@@ -29,6 +31,7 @@ public class CategoryServiceImpl implements CategoryService {
     private final CategoryRepository categoryRepository;
     private final ShopRepository shopRepository;
     private final CategoryMapper categoryMapper;
+    private final CategoryUsageChecker categoryUsageChecker;
 
     @Override
     @Transactional
@@ -100,6 +103,9 @@ public class CategoryServiceImpl implements CategoryService {
     public void deleteCategory(Long shopId, Long categoryId) {
         getShop(shopId);
         Category category = findCategory(shopId, categoryId);
+        if (categoryUsageChecker.isCategoryInUse(shopId, categoryId)) {
+            throw new CategoryInUseException(categoryId);
+        }
         categoryRepository.delete(category);
     }
 

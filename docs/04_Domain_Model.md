@@ -158,11 +158,11 @@ Represents an item available for sale.
 |--------|-------------|
 | id | Unique identifier |
 | shopId | Shop reference |
-| categoryId | Category reference |
+| categoryId | Required category reference from the same shop |
 | name | Product name |
-| sellingPrice | Selling price |
-| quantity | Available stock |
-| status | Product availability |
+| sellingPrice | Decimal selling price (`DECIMAL(12,2)`) |
+| quantity | Non-negative integer available stock |
+| status | `ACTIVE`, `OUT_OF_STOCK`, or `DISCONTINUED` |
 | createdAt | Record creation time |
 | updatedAt | Last update time |
 
@@ -176,9 +176,11 @@ Represents an item available for sale.
 
 - Quantity cannot be negative.
 - Selling price must be greater than zero.
+- Quantity reaching zero changes an active product to `OUT_OF_STOCK`.
+- Replenishing an `OUT_OF_STOCK` product makes it `ACTIVE`; replenishing a `DISCONTINUED` product does not reactivate it.
+- Stock reductions are serialized with a database row lock and fail if stock is insufficient.
 - Inventory decreases after billing.
 - Product cannot be deleted if referenced by any bill.
-- Quantity reaching zero changes status to OUT_OF_STOCK.
 
 ---
 

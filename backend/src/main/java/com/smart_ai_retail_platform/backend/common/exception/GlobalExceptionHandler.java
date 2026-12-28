@@ -1,15 +1,18 @@
 package com.smart_ai_retail_platform.backend.common.exception;
 
-import com.smart_ai_retail_platform.backend.common.response.ApiResponse;
-import com.smart_ai_retail_platform.backend.auth.exception.LoginRateLimitException;
 import com.smart_ai_retail_platform.backend.auth.exception.InvalidRefreshTokenException;
+import com.smart_ai_retail_platform.backend.auth.exception.LoginRateLimitException;
 import com.smart_ai_retail_platform.backend.category.exception.CategoryAlreadyExistsException;
 import com.smart_ai_retail_platform.backend.category.exception.CategoryInUseException;
 import com.smart_ai_retail_platform.backend.category.exception.CategoryNotFoundException;
-import org.springframework.dao.DataIntegrityViolationException;
+import com.smart_ai_retail_platform.backend.common.response.ApiResponse;
+import com.smart_ai_retail_platform.backend.product.exception.ProductConflictException;
+import com.smart_ai_retail_platform.backend.product.exception.ProductNotFoundException;
 import jakarta.validation.ConstraintViolationException;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.core.AuthenticationException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
@@ -25,7 +28,8 @@ public class GlobalExceptionHandler {
             ResourceNotFoundException.class,
             CustomerNotFoundException.class,
             ShopNotFoundException.class,
-            CategoryNotFoundException.class
+            CategoryNotFoundException.class,
+            ProductNotFoundException.class
     })
     public ResponseEntity<ApiResponse<Void>> handleResourceNotFound(RuntimeException ex) {
         return errorResponse(HttpStatus.NOT_FOUND, ex.getMessage());
@@ -37,7 +41,8 @@ public class GlobalExceptionHandler {
             CustomerAlreadyActiveException.class,
             CustomerAlreadyInactiveException.class,
             CategoryAlreadyExistsException.class,
-            CategoryInUseException.class
+            CategoryInUseException.class,
+            ProductConflictException.class
     })
     public ResponseEntity<ApiResponse<Void>> handleConflict(RuntimeException ex) {
         return errorResponse(HttpStatus.CONFLICT, ex.getMessage());
@@ -54,6 +59,13 @@ public class GlobalExceptionHandler {
                 .collect(Collectors.joining("; "));
 
         return errorResponse(HttpStatus.BAD_REQUEST, message);
+    }
+
+    @ExceptionHandler(HttpMessageNotReadableException.class)
+    public ResponseEntity<ApiResponse<Void>> handleUnreadableRequest(
+            HttpMessageNotReadableException ex
+    ) {
+        return errorResponse(HttpStatus.BAD_REQUEST, "Request body is invalid");
     }
 
     @ExceptionHandler(ConstraintViolationException.class)

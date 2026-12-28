@@ -71,17 +71,19 @@ Build this phase in small steps so the existing owner, shop, and customer APIs c
 
 **Complete when:** Duplicate names within a shop and cross-shop access are rejected; a category in use cannot be deleted; validation and endpoint behavior are covered; other modules use the category service boundary rather than its repository.
 
-**Status:** Implemented in the working tree. Category CRUD is shop-scoped and authenticated, category names are normalized and unique within a shop, the database has a `(shop_id, normalized_name)` constraint, and focused integration tests cover same-shop duplicates, cross-shop names, cross-owner denial, pagination, update, and delete. Delete-in-use protection becomes enforceable when the Product module is implemented.
+**Status:** Implemented. Category CRUD is shop-scoped and authenticated, category names are normalized and unique within a shop, the database has a `(shop_id, normalized_name)` constraint, and focused integration tests cover same-shop duplicates, cross-shop names, cross-owner denial, pagination, update, and delete. Category deletion now returns a conflict while products reference it.
 
 ### Phase 4 — Build Product and inventory foundation
 
-**Build:** Add `product` package with entity, create/update/search DTOs, response DTO, mapper, repository, service interface/implementation, controller, and tests. A product belongs to one shop and one category from that same shop. Include name, selling price, quantity, and status (`ACTIVE`, `OUT_OF_STOCK`, `DISCONTINUED`) as defined in the domain model. Validate price > 0 and quantity ≥ 0. Support search by name, category filtering, and pagination. Prevent deletion if the product has bill history; use a discontinued state when preserving history is required.
+**Build:** Add `product` package with entity, create/update/search DTOs, response DTO, mapper, repository, service interface/implementation, controller, and tests. A product belongs to one shop and one category from that same shop. Include name, selling price, quantity, and status (`ACTIVE`, `OUT_OF_STOCK`, `DISCONTINUED`) as defined in the domain model. Validate price > 0 and quantity ≥ 0. Support search by name, category filtering, and pagination. Once billing exists, prevent deletion if the product has bill history; use a discontinued state when preserving history is required.
 
-Design stock changes as explicit service operations. Keep quantity non-negative under concurrent checkouts using an appropriate transactional/locking strategy; do not rely on a read-then-write without protection. Transition to `OUT_OF_STOCK` when quantity reaches zero and define how replenishment returns a product to an available state.
+Design stock changes as explicit service operations. Keep quantity non-negative under concurrent checkouts using an appropriate transactional/locking strategy; do not rely on a read-then-write without protection. Transition to `OUT_OF_STOCK` when quantity reaches zero and define how replenishment returns a product to an available state. Include a manual schema migration and enforce the same-shop category relationship in the database.
 
 **Why now:** Billing cannot be safe until products, prices, availability, and concurrency-aware stock updates exist.
 
 **Complete when:** Product CRUD/search/filter routes are shop-scoped and paginated; a product cannot reference another shop's category; validation and not-found/conflict outcomes are stable; stock can be changed without producing negative inventory.
+
+**Status:** Implemented. Product CRUD, name search, category filtering, pagination, stock/status transitions, and owner/shop checks are covered by 8 H2-backed integration tests. A composite database foreign key enforces that a product's category belongs to its shop. Stock reductions use a pessimistic row lock and reject insufficient quantities. Product use now blocks category deletion. Product deletion will be guarded against bill history when the Billing module is added.
 
 ### Phase 5 — Define and implement billing as an atomic domain operation
 
@@ -99,6 +101,8 @@ At checkout, the service must:
 **Why now:** Billing is the critical business transaction. Building it after products allows its invariants to rely on actual product and inventory behavior.
 
 **Complete when:** Checkout is all-or-nothing, duplicate/invalid lines are handled deliberately, stock cannot oversell, totals are server-calculated, old bills do not change after product edits, and tests cover rollback and competing/insufficient-stock cases.
+
+**Status:** Next backend feature. Before coding, settle bill-number generation and money rounding as listed in the cross-cutting decisions below.
 
 ### Phase 6 — Build bill history and detail views
 
