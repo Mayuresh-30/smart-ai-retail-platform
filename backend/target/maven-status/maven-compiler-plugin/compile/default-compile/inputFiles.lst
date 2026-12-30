@@ -1,3 +1,7 @@
+C:\Users\AC\OneDrive\All Important Folders\Full Stack Projects\smart-ai-retail-platform\backend\src\main\java\com\smart_ai_retail_platform\backend\analytics\controller\DashboardController.java
+C:\Users\AC\OneDrive\All Important Folders\Full Stack Projects\smart-ai-retail-platform\backend\src\main\java\com\smart_ai_retail_platform\backend\analytics\dto\DashboardResponse.java
+C:\Users\AC\OneDrive\All Important Folders\Full Stack Projects\smart-ai-retail-platform\backend\src\main\java\com\smart_ai_retail_platform\backend\analytics\service\DashboardService.java
+C:\Users\AC\OneDrive\All Important Folders\Full Stack Projects\smart-ai-retail-platform\backend\src\main\java\com\smart_ai_retail_platform\backend\analytics\service\impl\DashboardServiceImpl.java
 C:\Users\AC\OneDrive\All Important Folders\Full Stack Projects\smart-ai-retail-platform\backend\src\main\java\com\smart_ai_retail_platform\backend\auth\controller\AuthController.java
 C:\Users\AC\OneDrive\All Important Folders\Full Stack Projects\smart-ai-retail-platform\backend\src\main\java\com\smart_ai_retail_platform\backend\auth\dto\LoginRequest.java
 C:\Users\AC\OneDrive\All Important Folders\Full Stack Projects\smart-ai-retail-platform\backend\src\main\java\com\smart_ai_retail_platform\backend\auth\dto\LoginResponse.java
@@ -25,6 +29,8 @@ C:\Users\AC\OneDrive\All Important Folders\Full Stack Projects\smart-ai-retail-p
 C:\Users\AC\OneDrive\All Important Folders\Full Stack Projects\smart-ai-retail-platform\backend\src\main\java\com\smart_ai_retail_platform\backend\billing\dto\BillSummaryResponse.java
 C:\Users\AC\OneDrive\All Important Folders\Full Stack Projects\smart-ai-retail-platform\backend\src\main\java\com\smart_ai_retail_platform\backend\billing\dto\CreateBillItemRequest.java
 C:\Users\AC\OneDrive\All Important Folders\Full Stack Projects\smart-ai-retail-platform\backend\src\main\java\com\smart_ai_retail_platform\backend\billing\dto\CreateBillRequest.java
+C:\Users\AC\OneDrive\All Important Folders\Full Stack Projects\smart-ai-retail-platform\backend\src\main\java\com\smart_ai_retail_platform\backend\billing\dto\DailyBillingMetrics.java
+C:\Users\AC\OneDrive\All Important Folders\Full Stack Projects\smart-ai-retail-platform\backend\src\main\java\com\smart_ai_retail_platform\backend\billing\dto\ProductSalesSummary.java
 C:\Users\AC\OneDrive\All Important Folders\Full Stack Projects\smart-ai-retail-platform\backend\src\main\java\com\smart_ai_retail_platform\backend\billing\entity\Bill.java
 C:\Users\AC\OneDrive\All Important Folders\Full Stack Projects\smart-ai-retail-platform\backend\src\main\java\com\smart_ai_retail_platform\backend\billing\entity\BillItem.java
 C:\Users\AC\OneDrive\All Important Folders\Full Stack Projects\smart-ai-retail-platform\backend\src\main\java\com\smart_ai_retail_platform\backend\billing\entity\BillStatus.java
@@ -61,6 +67,7 @@ C:\Users\AC\OneDrive\All Important Folders\Full Stack Projects\smart-ai-retail-p
 C:\Users\AC\OneDrive\All Important Folders\Full Stack Projects\smart-ai-retail-platform\backend\src\main\java\com\smart_ai_retail_platform\backend\common\response\ApiResponse.java
 C:\Users\AC\OneDrive\All Important Folders\Full Stack Projects\smart-ai-retail-platform\backend\src\main\java\com\smart_ai_retail_platform\backend\common\shared\BaseEntity.java
 C:\Users\AC\OneDrive\All Important Folders\Full Stack Projects\smart-ai-retail-platform\backend\src\main\java\com\smart_ai_retail_platform\backend\common\test\TestController.java
+C:\Users\AC\OneDrive\All Important Folders\Full Stack Projects\smart-ai-retail-platform\backend\src\main\java\com\smart_ai_retail_platform\backend\config\BusinessTimeConfiguration.java
 C:\Users\AC\OneDrive\All Important Folders\Full Stack Projects\smart-ai-retail-platform\backend\src\main\java\com\smart_ai_retail_platform\backend\config\JpaConfig.java
 C:\Users\AC\OneDrive\All Important Folders\Full Stack Projects\smart-ai-retail-platform\backend\src\main\java\com\smart_ai_retail_platform\backend\config\SecurityConfig.java
 C:\Users\AC\OneDrive\All Important Folders\Full Stack Projects\smart-ai-retail-platform\backend\src\main\java\com\smart_ai_retail_platform\backend\customer\controller\CustomerController.java
@@ -83,6 +90,7 @@ C:\Users\AC\OneDrive\All Important Folders\Full Stack Projects\smart-ai-retail-p
 C:\Users\AC\OneDrive\All Important Folders\Full Stack Projects\smart-ai-retail-platform\backend\src\main\java\com\smart_ai_retail_platform\backend\owner\service\OwnerService.java
 C:\Users\AC\OneDrive\All Important Folders\Full Stack Projects\smart-ai-retail-platform\backend\src\main\java\com\smart_ai_retail_platform\backend\product\controller\ProductController.java
 C:\Users\AC\OneDrive\All Important Folders\Full Stack Projects\smart-ai-retail-platform\backend\src\main\java\com\smart_ai_retail_platform\backend\product\dto\CreateProductRequest.java
+C:\Users\AC\OneDrive\All Important Folders\Full Stack Projects\smart-ai-retail-platform\backend\src\main\java\com\smart_ai_retail_platform\backend\product\dto\ProductDashboardInventory.java
 C:\Users\AC\OneDrive\All Important Folders\Full Stack Projects\smart-ai-retail-platform\backend\src\main\java\com\smart_ai_retail_platform\backend\product\dto\ProductResponse.java
 C:\Users\AC\OneDrive\All Important Folders\Full Stack Projects\smart-ai-retail-platform\backend\src\main\java\com\smart_ai_retail_platform\backend\product\dto\UpdateProductRequest.java
 C:\Users\AC\OneDrive\All Important Folders\Full Stack Projects\smart-ai-retail-platform\backend\src\main\java\com\smart_ai_retail_platform\backend\product\dto\UpdateProductStatusRequest.java
