@@ -138,13 +138,15 @@ Responsibilities:
 
 | ID | Requirement |
 |----|-------------|
-| FR-034 | Display today's revenue. |
-| FR-035 | Display today's bills. |
-| FR-036 | Display today's customers. |
-| FR-037 | Display total products. |
-| FR-038 | Display low stock products. |
-| FR-039 | Display most sold products. |
-| FR-040 | Display last three generated bills. |
+| FR-034 | Display today's revenue from paid bills. |
+| FR-035 | Display today's paid bill count. |
+| FR-036 | Display the number of distinct saved customers served by paid bills today; walk-ins are excluded because they have no saved customer identity. |
+| FR-037 | Display the count of `ACTIVE` and `OUT_OF_STOCK` products; exclude `DISCONTINUED` products. |
+| FR-038 | Display low-stock count and products where quantity is 5 or less; include out-of-stock products and exclude discontinued products. |
+| FR-039 | Display up to five products with the most units sold today, ordered by units sold descending and product ID ascending for ties. |
+| FR-040 | Display the latest three generated bills across all dates. |
+
+Dashboard V1 uses the configured business timezone (`SMART_RETAIL_BUSINESS_TIME_ZONE`, default `Asia/Kolkata`) to determine “today.” Its daily interval includes the start of the local business date and excludes the start of the next date. These metric definitions are the V1 implementation decisions; they do not add caching or change the bill timestamp schema.
 
 ---
 

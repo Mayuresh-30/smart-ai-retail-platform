@@ -18,6 +18,7 @@ spring:
       mode: always
 
 app:
+  business-time-zone: Asia/Kolkata
   security:
     jwt:
       # Test-only 256-bit key. Never use this value outside the test profile.

@@ -3,6 +3,8 @@ package com.smart_ai_retail_platform.backend.billing.service.impl;
 import com.smart_ai_retail_platform.backend.billing.dto.BillResponse;
 import com.smart_ai_retail_platform.backend.billing.dto.BillHistoryFilter;
 import com.smart_ai_retail_platform.backend.billing.dto.BillSummaryResponse;
+import com.smart_ai_retail_platform.backend.billing.dto.DailyBillingMetrics;
+import com.smart_ai_retail_platform.backend.billing.dto.ProductSalesSummary;
 import com.smart_ai_retail_platform.backend.billing.dto.CreateBillItemRequest;
 import com.smart_ai_retail_platform.backend.billing.dto.CreateBillRequest;
 import com.smart_ai_retail_platform.backend.billing.entity.Bill;
@@ -13,6 +15,7 @@ import com.smart_ai_retail_platform.backend.billing.exception.BillConflictExcept
 import com.smart_ai_retail_platform.backend.billing.exception.InvalidBillHistoryFilterException;
 import com.smart_ai_retail_platform.backend.billing.mapper.BillMapper;
 import com.smart_ai_retail_platform.backend.billing.repository.BillRepository;
+import com.smart_ai_retail_platform.backend.billing.repository.BillItemRepository;
 import com.smart_ai_retail_platform.backend.billing.service.BillingService;
 import com.smart_ai_retail_platform.backend.common.exception.ShopNotFoundException;
 import com.smart_ai_retail_platform.backend.common.exception.ResourceNotFoundException;
@@ -34,6 +37,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
+import java.time.Clock;
 import java.time.DateTimeException;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
@@ -41,9 +45,10 @@ import java.util.Comparator;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
-import java.util.Locale;
+import java.util.List;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -58,11 +63,13 @@ public class BillingServiceImpl implements BillingService {
             Pattern.compile("^BILL-([0-9]+)$", Pattern.CASE_INSENSITIVE);
 
     private final BillRepository billRepository;
+    private final BillItemRepository billItemRepository;
     private final ShopRepository shopRepository;
     private final CustomerService customerService;
     private final ProductService productService;
     private final BillMapper billMapper;
     private final EntityManager entityManager;
+    private final Clock businessClock;
 
     @Override
     @Transactional
@@ -83,7 +90,7 @@ public class BillingServiceImpl implements BillingService {
         if (customer != null) {
             bill.setCustomer(entityManager.getReference(Customer.class, customer.getId()));
         }
-        bill.setBillDateTime(LocalDateTime.now());
+        bill.setBillDateTime(LocalDateTime.now(businessClock));
         bill.setPaymentMethod(PaymentMethod.CASH);
         bill.setStatus(BillStatus.PAID);
 
@@ -152,6 +159,41 @@ public class BillingServiceImpl implements BillingService {
         Bill bill = billRepository.findByShopIdAndIdWithItems(shopId, billId)
                 .orElseThrow(() -> new ResourceNotFoundException("Bill not found"));
         return billMapper.toResponse(bill);
+    }
+
+    @Override
+    public DailyBillingMetrics getDailyMetrics(
+            Long shopId,
+            LocalDateTime fromDateTime,
+            LocalDateTime toDateTimeExclusive
+    ) {
+        DailyBillingMetrics metrics = billRepository.getDailyMetrics(
+                shopId,
+                BillStatus.PAID,
+                fromDateTime,
+                toDateTimeExclusive
+        );
+        return new DailyBillingMetrics(
+                metrics.revenue() == null ? BigDecimal.ZERO.setScale(2) : metrics.revenue(),
+                metrics.billCount(),
+                metrics.savedCustomersServed()
+        );
+    }
+
+    @Override
+    public List<ProductSalesSummary> getTopSellingProducts(
+            Long shopId,
+            LocalDateTime fromDateTime,
+            LocalDateTime toDateTimeExclusive,
+            int limit
+    ) {
+        return billItemRepository.findTopSellingProducts(
+                shopId,
+                BillStatus.PAID,
+                fromDateTime,
+                toDateTimeExclusive,
+                PageRequest.of(0, limit)
+        );
     }
 
     private void validatePage(int page, int size) {

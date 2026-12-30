@@ -6,7 +6,7 @@ This document records what exists in the backend today, how its pieces work toge
 
 Version 1 is for a shop owner to manage one shop, its products, categories, and saved customers; create bills; update stock after sales; and review sales and bill history. Saved customer management remains part of Version 1. Billing should support both a saved customer and a walk-in bill, as described in the business requirements.
 
-The backend currently provides owner registration/profile, shop, customer, category, product/inventory, authentication, cash-only checkout, and shop-scoped bill history APIs. Dashboard analytics and frontend flows are not implemented yet.
+The backend currently provides owner registration/profile, shop, customer, category, product/inventory, authentication, cash-only checkout, shop-scoped bill history, and dashboard analytics APIs. Frontend flows are not implemented yet.
 
 ## 2. What is built today
 
@@ -102,6 +102,17 @@ Owner creation (`POST /api/owners`) is public registration. Owner read/update ro
 | `backend/src/test/java/com/smart_ai_retail_platform/backend/billing/controller/BillingControllerTest.java` | H2-backed tests for checkout, history filters/pagination, snapshot detail, cross-shop isolation, rollback, and product-delete protection. |
 | `docs/Billing_Module_Guide_Hinglish.md` | End-to-end Hinglish guide to billing structure, API, transactions, money rules, Postman samples, migration, tests, and remaining work. |
 
+### Dashboard/analytics module
+
+| File | Purpose |
+|---|---|
+| `backend/src/main/java/com/smart_ai_retail_platform/backend/analytics/controller/DashboardController.java` | Authenticated `GET /api/shops/{shopId}/dashboard`; verifies shop ownership before returning metrics. |
+| `backend/src/main/java/com/smart_ai_retail_platform/backend/analytics/service/impl/DashboardServiceImpl.java` | Calculates the configured business-day window and composes billing and inventory projections into one response. |
+| `backend/src/main/java/com/smart_ai_retail_platform/backend/analytics/dto/DashboardResponse.java` | Dashboard response contract for sales, customers, inventory, top sellers, and recent bills. |
+| `backend/src/main/java/com/smart_ai_retail_platform/backend/config/BusinessTimeConfiguration.java` | Provides a shared `Clock` using `SMART_RETAIL_BUSINESS_TIME_ZONE` (default `Asia/Kolkata`). |
+| `backend/src/test/java/com/smart_ai_retail_platform/backend/analytics/controller/DashboardControllerTest.java` | H2-backed tests for metric definitions, business-day boundaries, empty shops, and cross-owner access. |
+| `docs/Dashboard_Module_Guide_Hinglish.md` | Dashboard API, metric rules, module boundaries, implementation flow, and validation. |
+
 ### Authentication module
 
 | File | Purpose |
@@ -165,14 +176,13 @@ The application does not keep an HTTP session, but it does persist revocable aut
 - Owner passwords are encoded with BCrypt before persistence.
 - A signed JWT identifies the owner by the current internal database ID. A later public UUID/ULID identifier is still deferred until after Phase 7 in the build plan.
 
-Checkout supports CASH only, with an optional active saved customer or walk-in. Server-side product prices determine totals; bill lines snapshot product name and price, and stock reduction plus bill persistence share one transaction. Bill number is formatted from the generated ID (`BILL-00000142`), not stored as a separate counter. `BigDecimal` uses two decimal places; product prices include GST and V1 adds no tax, discount, or fee. Bill history now provides a compact paginated list and a complete snapshot-based detail view. UPI and cancellation are deferred; analytics are not implemented yet.
+Checkout supports CASH only, with an optional active saved customer or walk-in. Server-side product prices determine totals; bill lines snapshot product name and price, and stock reduction plus bill persistence share one transaction. Bill number is formatted from the generated ID (`BILL-00000142`), not stored as a separate counter. `BigDecimal` uses two decimal places; product prices include GST and V1 adds no tax, discount, or fee. Bill history provides a compact paginated list and a complete snapshot-based detail view. The dashboard composes read-only billing and inventory projections. UPI and cancellation are deferred.
 
 ## 5. What to build next
 
 Recommended sequence, preserving the modular monolith boundaries:
 
-1. **Build Dashboard:** aggregate revenue, bill counts, low stock, best sellers, and recent bills from persisted data. Define the business timezone, low-stock threshold, and meaning of “today’s customers” before implementing these metrics.
-2. **Connect the frontend:** build the responsive owner workflow against the completed backend APIs after their request/response contracts are defined.
+1. **Connect the frontend:** build the responsive owner workflow against the completed backend APIs after their request/response contracts are defined.
 
 AI recommendations and forecasting are later roadmap work, not a prerequisite for the Version 1 retail workflow.
 
@@ -187,12 +197,9 @@ AI recommendations and forecasting are later roadmap work, not a prerequisite fo
 - **Product and inventory API slice completed:** shop-scoped product CRUD, name search, category filtering, and pagination are implemented. Product categories must belong to the same shop; prices and quantities are validated; stock/status transitions are consistent; stock reductions use pessimistic locking and reject overselling. Product use now blocks category deletion. The product test slice has 8 passing integration tests.
 - **Billing and checkout slice completed:** authenticated shop-scoped checkout supports CASH only, an optional active saved customer or walk-in, server-calculated totals, immutable line snapshots, ordered stock locking/reduction, and atomic persistence. Checkout failures roll back stock changes. Product deletion is blocked after a bill reference.
 - **Bill history slice completed:** authenticated shop-scoped list/detail routes support pagination, bill-number and customer search, inclusive date filters, and historical snapshots. The list omits item rows to avoid loading full bill graphs. Billing has 12 integration tests; all 44 backend tests pass.
-- **Owner identifier decision:** a consistent production-ready public owner ID (such as UUID/ULID) is desired, but deferred until after Phase 7 in the build plan. Keep current sequential database IDs for now; do not mix this identifier migration into the authentication phase.
+- **Dashboard slice completed:** authenticated `GET /api/shops/{shopId}/dashboard` returns daily paid sales, distinct saved customers served, sellable inventory, low-stock products, today's top sellers, and the latest three bills. All metrics are shop-scoped. Business timezone defaults to `Asia/Kolkata`; the low-stock threshold is five. Dashboard has 2 integration tests; the full backend suite has 46 passing tests.
+- **Owner identifier decision:** a consistent production-ready public owner ID (such as UUID/ULID) remains a separate follow-up after Phase 7. Current sequential database IDs remain unchanged.
 
 ## 7. Empty planned modules
 
-These backend package folders currently have no implementation files:
-
-- `backend/src/main/java/com/smart_ai_retail_platform/backend/analytics/`
-
-The `frontend/` folder is also empty. These are planned work areas, not currently functioning features.
+The `frontend/` folder is empty and remains the next planned work area.

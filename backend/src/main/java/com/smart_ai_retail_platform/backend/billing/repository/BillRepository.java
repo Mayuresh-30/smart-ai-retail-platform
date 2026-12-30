@@ -1,6 +1,8 @@
 package com.smart_ai_retail_platform.backend.billing.repository;
 
 import com.smart_ai_retail_platform.backend.billing.entity.Bill;
+import com.smart_ai_retail_platform.backend.billing.entity.BillStatus;
+import com.smart_ai_retail_platform.backend.billing.dto.DailyBillingMetrics;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
@@ -11,6 +13,25 @@ import java.time.LocalDateTime;
 import java.util.Optional;
 
 public interface BillRepository extends JpaRepository<Bill, Long> {
+
+    @Query("""
+            SELECT new com.smart_ai_retail_platform.backend.billing.dto.DailyBillingMetrics(
+                SUM(b.grandTotal),
+                COUNT(b.id),
+                COUNT(DISTINCT b.customer.id)
+            )
+            FROM Bill b
+            WHERE b.shop.id = :shopId
+              AND b.status = :status
+              AND b.billDateTime >= :fromDateTime
+              AND b.billDateTime < :toDateTimeExclusive
+            """)
+    DailyBillingMetrics getDailyMetrics(
+            @Param("shopId") Long shopId,
+            @Param("status") BillStatus status,
+            @Param("fromDateTime") LocalDateTime fromDateTime,
+            @Param("toDateTimeExclusive") LocalDateTime toDateTimeExclusive
+    );
 
     @Query("""
             SELECT DISTINCT b

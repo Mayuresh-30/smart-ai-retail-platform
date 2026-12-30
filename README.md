@@ -24,14 +24,16 @@ Implemented:
 - Atomic bill persistence and stock reduction; immutable sale-time line snapshots
 - Product deletion blocked when bill items reference it
 - Shop-scoped bill history with pagination, bill-number/customer/date filters, and snapshot detail
+- Shop-scoped dashboard analytics for daily sales, customer visits, inventory, top sellers, and recent bills
 
-Backend tests: 44 passing.
+Backend tests: 46 passing.
 
 Billing implementation walkthrough: [docs/Billing_Module_Guide_Hinglish.md](docs/Billing_Module_Guide_Hinglish.md).
+Dashboard implementation walkthrough: [docs/Dashboard_Module_Guide_Hinglish.md](docs/Dashboard_Module_Guide_Hinglish.md).
+End-to-end Postman API test runbook: [test_manual.md](test_manual.md).
 
 Not implemented yet:
 
-- Dashboard analytics
 - Frontend
 
 ## Local Setup
@@ -63,6 +65,7 @@ SMART_RETAIL_LOGIN_WINDOW_MS
 SMART_RETAIL_AUTH_CLEANUP_INTERVAL_MS
 SMART_RETAIL_CORS_ALLOWED_ORIGINS
 SMART_RETAIL_FORWARD_HEADERS_STRATEGY
+SMART_RETAIL_BUSINESS_TIME_ZONE
 ```
 
 ### 2. Run the backend tests
@@ -228,10 +231,10 @@ Before release:
 
 ---
 
-# Recommended Next Backend Step
+# Recommended Next Step
 
-Implement **shop-scoped dashboard analytics**, then connect the frontend to the completed backend workflows.
+Connect the frontend to the completed shop-scoped backend workflows.
 
 Billing is now implemented at `POST /api/shops/{shopId}/bills`. Checkout is CASH-only, supports an optional active saved customer or walk-in, calculates totals from server-side prices, snapshots product names/prices, and persists the bill with stock reduction atomically. Bill number is formatted from its generated ID as `BILL-00000142`; no separate counter is used. Money uses `BigDecimal` with two decimal places; product prices include GST and V1 adds no tax, discount, or extra charge. UPI is deferred.
 
-Bill history is available at `GET /api/shops/{shopId}/bills` and `GET /api/shops/{shopId}/bills/{billId}`. Dashboard metrics should build on these persisted bills and remain shop-scoped.
+Bill history is available at `GET /api/shops/{shopId}/bills` and `GET /api/shops/{shopId}/bills/{billId}`. Dashboard analytics are available at `GET /api/shops/{shopId}/dashboard`; the business timezone defaults to `Asia/Kolkata` and can be set with `SMART_RETAIL_BUSINESS_TIME_ZONE`.

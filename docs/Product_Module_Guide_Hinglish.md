@@ -683,9 +683,9 @@ Product implementation ke waqt 32 tests the. Billing checkout aur history add ho
 - Bill history list/detail, filtering/pagination implemented hain; dashboard, UPI payment, aur frontend abhi baaki hain.
 - Manual stock set endpoint absolute quantity replace karta hai; quantity add/subtract movement ledger ya inventory audit history nahi hai.
 - Product-level unique SKU/barcode field nahi hai.
-- Category filter, name search, pagination implemented; low-stock threshold, supplier, purchase orders, stock movement audit future scope hai.
+- Category filter, name search, pagination implemented; Dashboard V1 counts `ACTIVE`/`OUT_OF_STOCK` products and uses a five-unit low-stock threshold. Per-product thresholds, supplier, purchase orders, and stock movement audit future scope hain.
 - Concurrency behavior integration tests mein do truly parallel DB transactions se simulate nahi hua; lock-based implementation code mein hai, production DB par contention test billing phase mein add karna chahiye.
 - `V3__product_inventory_tables.sql` ko existing category schema dekh kar apply karna hai. Existing constraint/table ho toh blind migration repeat na karo.
 - Frontend/product UI abhi implemented nahi; APIs Postman se test ho sakte hain.
 
-Agla planned backend vertical slice: **Dashboard analytics**. Metric implementation se pehle business date/timezone, low-stock threshold, aur “today's customers” ki definition decide karo. UPI payment filhaal deferred hai.
+Dashboard analytics implemented hai. Next planned vertical slice frontend workflow hai; UPI payment filhaal deferred hai.

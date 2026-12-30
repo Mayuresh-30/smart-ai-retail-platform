@@ -1,6 +1,7 @@
 package com.smart_ai_retail_platform.backend.product.repository;
 
 import com.smart_ai_retail_platform.backend.product.entity.Product;
+import com.smart_ai_retail_platform.backend.product.entity.ProductStatus;
 import jakarta.persistence.LockModeType;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
@@ -10,6 +11,7 @@ import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
 import java.util.Optional;
+import java.util.List;
 
 public interface ProductRepository extends JpaRepository<Product, Long> {
 
@@ -42,4 +44,21 @@ public interface ProductRepository extends JpaRepository<Product, Long> {
     );
 
     boolean existsByShopIdAndCategoryId(Long shopId, Long categoryId);
+
+    long countByShopIdAndStatusIn(Long shopId, List<ProductStatus> statuses);
+
+    long countByShopIdAndStatusInAndQuantityLessThanEqual(
+            Long shopId,
+            List<ProductStatus> statuses,
+            Integer quantity
+    );
+
+    List<Product> findByShopIdAndStatusInAndQuantityLessThanEqual(
+            Long shopId,
+            List<ProductStatus> statuses,
+            Integer quantity,
+            Pageable pageable
+    );
+
+    List<Product> findByShopIdAndIdIn(Long shopId, List<Long> productIds);
 }

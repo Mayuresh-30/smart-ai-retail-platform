@@ -7,6 +7,7 @@ spring:
     active: dev
 
 app:
+  business-time-zone: ${SMART_RETAIL_BUSINESS_TIME_ZONE:Asia/Kolkata}
   security:
     jwt:
       secret: ${SMART_RETAIL_JWT_SECRET}

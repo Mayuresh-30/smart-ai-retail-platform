@@ -1,12 +1,15 @@
 package com.smart_ai_retail_platform.backend.product.service;
 
 import com.smart_ai_retail_platform.backend.product.dto.CreateProductRequest;
+import com.smart_ai_retail_platform.backend.product.dto.ProductDashboardInventory;
 import com.smart_ai_retail_platform.backend.product.dto.ProductResponse;
 import com.smart_ai_retail_platform.backend.product.dto.UpdateProductRequest;
 import com.smart_ai_retail_platform.backend.product.dto.UpdateProductStatusRequest;
 import com.smart_ai_retail_platform.backend.product.dto.UpdateProductStockRequest;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
+
+import java.util.List;
 
 public interface ProductService {
 
@@ -44,4 +47,12 @@ public interface ProductService {
     void reduceStock(Long shopId, Long productId, int quantity);
 
     ProductResponse reduceStockForSale(Long shopId, Long productId, int quantity);
+
+    ProductDashboardInventory getDashboardInventory(
+            Long shopId,
+            int lowStockThreshold,
+            int lowStockLimit
+    );
+
+    List<ProductResponse> getProductsByIds(Long shopId, List<Long> productIds);
 }

@@ -4,6 +4,7 @@ import com.smart_ai_retail_platform.backend.category.entity.Category;
 import com.smart_ai_retail_platform.backend.category.service.CategoryService;
 import com.smart_ai_retail_platform.backend.common.exception.ShopNotFoundException;
 import com.smart_ai_retail_platform.backend.product.dto.CreateProductRequest;
+import com.smart_ai_retail_platform.backend.product.dto.ProductDashboardInventory;
 import com.smart_ai_retail_platform.backend.product.dto.ProductResponse;
 import com.smart_ai_retail_platform.backend.product.dto.UpdateProductRequest;
 import com.smart_ai_retail_platform.backend.product.dto.UpdateProductStatusRequest;
@@ -21,9 +22,13 @@ import com.smart_ai_retail_platform.backend.shop.repository.ShopRepository;
 import jakarta.persistence.EntityManager;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+
+import java.util.List;
 
 @Service
 @RequiredArgsConstructor
@@ -158,6 +163,66 @@ public class ProductServiceImpl implements ProductService {
     @Transactional
     public ProductResponse reduceStockForSale(Long shopId, Long productId, int quantity) {
         return decreaseStock(shopId, productId, quantity);
+    }
+
+    @Override
+    public ProductDashboardInventory getDashboardInventory(
+            Long shopId,
+            int lowStockThreshold,
+            int lowStockLimit
+    ) {
+        if (lowStockThreshold < 0 || lowStockLimit < 1) {
+            throw new IllegalArgumentException("Dashboard inventory bounds must be positive");
+        }
+        getShop(shopId);
+        List<ProductStatus> sellableStatuses = List.of(
+                ProductStatus.ACTIVE,
+                ProductStatus.OUT_OF_STOCK
+        );
+        long totalProducts = productRepository.countByShopIdAndStatusIn(
+                shopId,
+                sellableStatuses
+        );
+        long lowStockProductCount = productRepository
+                .countByShopIdAndStatusInAndQuantityLessThanEqual(
+                        shopId,
+                        sellableStatuses,
+                        lowStockThreshold
+                );
+        List<ProductResponse> lowStockProducts = productRepository
+                .findByShopIdAndStatusInAndQuantityLessThanEqual(
+                        shopId,
+                        sellableStatuses,
+                        lowStockThreshold,
+                        PageRequest.of(
+                                0,
+                                lowStockLimit,
+                                Sort.by(
+                                        Sort.Order.asc("quantity"),
+                                        Sort.Order.asc("id")
+                                )
+                        )
+                )
+                .stream()
+                .map(productMapper::toResponse)
+                .toList();
+        return new ProductDashboardInventory(
+                totalProducts,
+                lowStockProductCount,
+                lowStockProducts
+        );
+    }
+
+    @Override
+    public List<ProductResponse> getProductsByIds(Long shopId, List<Long> productIds) {
+        if (productIds.isEmpty()) {
+            return List.of();
+        }
+        getShop(shopId);
+        return productRepository.findByShopIdAndIdIn(shopId, productIds)
+                .stream()
+                .map(productMapper::toResponse)
+                .toList();
     }
 
     private ProductResponse decreaseStock(Long shopId, Long productId, int quantity) {

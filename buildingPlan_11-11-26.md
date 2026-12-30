@@ -10,7 +10,7 @@ This plan keeps the conventions already established in the project: feature-orie
 
 Version 1 should let one shop owner register, configure one shop, manage categories, products, inventory, and saved customers, create cash bills (including walk-ins), and review bill history and dashboard figures. UPI is deferred. Bills must retain the prices and product names used at checkout, and stock must not go below zero.
 
-The owner, shop, customer, authentication, category, product/inventory, billing, and bill-history foundations are implemented. Dashboard analytics and frontend work remain.
+The owner, shop, customer, authentication, category, product/inventory, billing, bill-history, and dashboard foundations are implemented. Frontend work remains.
 
 ## 2. Design rules to use throughout
 
@@ -118,11 +118,13 @@ At checkout, the service must:
 
 ### Phase 7 — Build dashboard/analytics read use cases
 
-**Build:** Add the `analytics` (or dashboard) module with response DTOs and service-level read use cases for today's revenue, today's bill count, today's customers, total products, low-stock products, most-sold products, and the latest three bills. Keep these as read-only projections/queries; do not put dashboard logic into entity mappers or controllers. Define timezone and the low-stock threshold explicitly, and clarify what “today's customers” means (new customer records or distinct buyers) before implementing it.
+**Build:** Add the `analytics` module with response DTOs and read use cases for today's revenue, today's bill count, today's customers, total products, low-stock products, most-sold products, and the latest three bills. Keep these as read-only projections/queries; do not put dashboard logic into entity mappers or controllers. Use module service boundaries for billing and inventory data.
 
 **Why now:** Dashboard calculations depend on accurate products, customers, and completed bill history. Building earlier risks hard-coding incomplete data assumptions.
 
 **Complete when:** Every metric is shop-scoped, date boundaries use the agreed business timezone, query results match known sample data, and response DTOs avoid returning entire entity graphs.
+
+**Status:** Implemented at `GET /api/shops/{shopId}/dashboard`. Business time uses `SMART_RETAIL_BUSINESS_TIME_ZONE`, defaulting to `Asia/Kolkata`; bill creation and dashboard day boundaries share the same `Clock`. Today's customers means distinct saved customers with a paid bill that day (walk-ins are excluded). Total products means `ACTIVE` plus `OUT_OF_STOCK`; `DISCONTINUED` products are excluded. Low stock is quantity `<= 5`, including out-of-stock, with the five lowest quantities shown. Most sold is the top five by units sold today; the latest three bills are all-time. Billing and Product expose read use cases to Analytics; Analytics does not query their repositories directly. Two dashboard integration tests and all 46 backend tests pass.
 
 **Deferred owner identifier reminder (do after Phase 7):** Revisit owner-facing identifiers and replace the exposed sequential database IDs (`1`, `2`, `3`, …) with one consistent, production-ready public identifier scheme (for example UUID or ULID). Keep the current database primary keys during this phase. Before changing identifiers, define which API/URL/DTO fields expose the public ID, update owner/shop relationships and lookup strategy consistently, plan a safe database migration, and add compatibility and uniqueness tests. Do not start this identifier change as part of authentication; JWT can use the current immutable internal owner ID as its subject until this planned follow-up.
 
@@ -166,7 +168,7 @@ For a simple read projection, avoid creating artificial entities or mappers. For
 - **Walk-in bill representation:** use a nullable customer relationship for a walk-in bill; do not create a fake customer ID. If the cashier enters a walk-in name, decide whether the bill stores that name as a transaction snapshot.
 - **Money and rounding:** implemented with `BigDecimal` and `DECIMAL(12,2)`; product prices include GST, with no V1 discount, extra fee, or additional rounding.
 - **Bill number generation:** implemented by formatting the generated unique bill ID as `BILL-%08d`; there is no separate sequence/counter.
-- **Low-stock threshold and dashboard date zone:** decide these before analytics implementation.
+- **Dashboard definitions:** V1 uses the configured business timezone (default `Asia/Kolkata`), a five-unit low-stock threshold, and distinct saved customers served; these decisions are implemented and documented.
 - **Schema evolution:** the development profile currently uses Hibernate schema update. Define a migration approach before production deployment.
 
 ## 6. Version 1 completion checklist
@@ -178,7 +180,7 @@ For a simple read projection, avoid creating artificial entities or mappers. For
 - [x] Checkout supports saved customers and walk-ins, CASH-only payment, and safe atomic stock reduction.
 - [x] Bills preserve item and price snapshots and cannot be edited/deleted.
 - [x] Bill history supports required search, date filters, pagination, and detail view.
-- [ ] Dashboard metrics match persisted sales and inventory.
+- [x] Dashboard metrics match persisted sales and inventory.
 - [ ] Frontend completes the owner workflow responsively.
 - [ ] Configuration, schema evolution, and deployment instructions are release-ready.
 

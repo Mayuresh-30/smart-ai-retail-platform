@@ -378,7 +378,7 @@ Latest verified result: **44 tests, 0 failures, 0 errors**. Yeh H2 automated tes
 - Bill update/delete (completed bills ko immutable rakhna expected hai).
 - Production MySQL V4 application and concurrent-checkout load test.
 
-Agla backend vertical slice dashboard analytics hai. Metrics ko persisted bill history aur current inventory se read-only queries ke through derive karo; business date/timezone, low-stock threshold, aur “today's customers” ki definition pehle settle karo.
+Dashboard analytics implemented hai; next planned slice frontend workflow hai.
 
 ---
 
@@ -423,7 +423,7 @@ Response `BillResponse` hai aur checkout ke waqt persist hue item snapshots retu
 
 - Dono GET routes pehle verify karte hain ki `{shopId}` authenticated owner ka hai; repository queries bhi shop ID se scope hoti hain.
 - `fromDate` aur `toDate` inclusive calendar dates hain. Query start ko `fromDate` ke start-of-day se aur end ko `toDate + 1 day` ke start se exclusive boundary ke roop mein use karti hai.
-- Bill timestamps abhi `LocalDateTime` hain; date filters unhi stored local values par kaam karte hain. Is slice mein timezone column ya schema migration introduce nahi ki gayi.
+- Bill timestamps `LocalDateTime` hain aur shared business `Clock` use karte hain. `SMART_RETAIL_BUSINESS_TIME_ZONE` ka default `Asia/Kolkata` hai; history date filters aur dashboard day boundaries dono isi configured local-time convention ko follow karte hain. Is implementation mein timezone column ya schema migration introduce nahi ki gayi. Existing stored timestamps ka meaning check karo aur deployed data ke baad timezone setting bina migration plan ke change mat karo.
 - `fromDate > toDate`, malformed/out-of-range bill numbers, invalid page values, ya size `1..100` ke bahar ho toh `400 Bad Request` common API error envelope ke saath aata hai.
 - Completed bills ke liye update/delete endpoint nahi hai. History read-only hai.
 - Koi nayi database table ya manual SQL migration nahi chahiye; existing bill/shop/customer indexes aur bill-item snapshots use hote hain.
