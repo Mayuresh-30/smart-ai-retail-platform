@@ -14,6 +14,7 @@ import com.smart_ai_retail_platform.backend.product.exception.ProductConflictExc
 import com.smart_ai_retail_platform.backend.product.exception.ProductNotFoundException;
 import com.smart_ai_retail_platform.backend.product.mapper.ProductMapper;
 import com.smart_ai_retail_platform.backend.product.repository.ProductRepository;
+import com.smart_ai_retail_platform.backend.product.service.ProductHistoryChecker;
 import com.smart_ai_retail_platform.backend.product.service.ProductService;
 import com.smart_ai_retail_platform.backend.shop.entity.Shop;
 import com.smart_ai_retail_platform.backend.shop.repository.ShopRepository;
@@ -34,6 +35,7 @@ public class ProductServiceImpl implements ProductService {
     private final CategoryService categoryService;
     private final ProductMapper productMapper;
     private final EntityManager entityManager;
+    private final ProductHistoryChecker productHistoryChecker;
 
     @Override
     @Transactional
@@ -138,12 +140,27 @@ public class ProductServiceImpl implements ProductService {
     @Transactional
     public void deleteProduct(Long shopId, Long productId) {
         Product product = findProductForUpdate(shopId, productId);
+        if (productHistoryChecker.isReferencedByBill(productId)) {
+            throw new ProductConflictException(
+                    "Product cannot be deleted because it is referenced by bill history"
+            );
+        }
         productRepository.delete(product);
     }
 
     @Override
     @Transactional
     public void reduceStock(Long shopId, Long productId, int quantity) {
+        decreaseStock(shopId, productId, quantity);
+    }
+
+    @Override
+    @Transactional
+    public ProductResponse reduceStockForSale(Long shopId, Long productId, int quantity) {
+        return decreaseStock(shopId, productId, quantity);
+    }
+
+    private ProductResponse decreaseStock(Long shopId, Long productId, int quantity) {
         if (quantity <= 0) {
             throw new ProductConflictException("Stock reduction quantity must be positive");
         }
@@ -156,7 +173,7 @@ public class ProductServiceImpl implements ProductService {
         int remainingQuantity = product.getQuantity() - quantity;
         product.setQuantity(remainingQuantity);
         product.setStatus(statusForQuantity(remainingQuantity));
-        productRepository.save(product);
+        return productMapper.toResponse(productRepository.save(product));
     }
 
     private Shop getShop(Long shopId) {

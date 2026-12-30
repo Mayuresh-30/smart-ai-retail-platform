@@ -2,8 +2,8 @@
 
 **Status:** Product/inventory backend vertical slice implemented  
 **Backend:** Spring Boot modular monolith, Spring MVC, Spring Security, JPA/Hibernate, MySQL (development), H2 (tests)  
-**Test status at implementation:** Product integration tests: 8 passing; complete backend suite: 32 passing  
-**Next dependent feature:** Billing/checkout. Product hard-delete protection against bill history is not available yet because bill records do not exist yet.
+**Test status at implementation:** Product integration tests: 8 passing; latest full backend suite after bill history: 44 passing
+**Billing integration:** Checkout now calls Product's transactional stock-reduction service. Product hard-delete is blocked if a bill item references it.
 
 Yeh document Product module ka purpose, har package/folder ki responsibility, API-to-database code flow, inventory rules, database design, Postman walkthrough, tests, aur known limitations explain karta hai. Code samajhne ke liye is guide ko source ke saath follow kar sakte ho.
 
@@ -167,7 +167,8 @@ Methods:
 - Update inventory quantity
 - Update availability status
 - Delete product
-- `reduceStock(...)` — future Billing service ke liye transactional stock deduction use case
+- `reduceStock(...)` — service-level stock reduction use case
+- `reduceStockForSale(...)` — Billing checkout ke liye locked stock reduction; remaining product response historical bill-line snapshot banane ke kaam aata hai
 
 ### `service/impl/`
 
@@ -282,7 +283,7 @@ Isliye discontinued item replenish ho jaaye tab bhi woh automatic sale ke liye a
 
 ### Sale ke waqt stock ghatana
 
-`reduceStock(shopId, productId, quantity)` service use case:
+`reduceStock(shopId, productId, quantity)` and `reduceStockForSale(shopId, productId, quantity)` service use cases:
 
 1. Deduction amount positive hona chahiye.
 2. Product row `PESSIMISTIC_WRITE` lock ke saath load hota hai.
@@ -291,11 +292,11 @@ Isliye discontinued item replenish ho jaaye tab bhi woh automatic sale ke liye a
 5. Remaining quantity zero ho toh status `OUT_OF_STOCK`, warna `ACTIVE`.
 6. Transaction save karti hai.
 
-`reduceStock` abhi **public HTTP endpoint nahi hai**. Iska intended caller future Billing service hoga, jo same transaction ke andar bill save aur stock reduction karega. Isliye is waqt Postman se sale reduction test karne ka separate route nahi hai.
+Stock reduction **public HTTP endpoint nahi hai**. Billing service is operation ko bill save karne ke saath same transaction mein call karti hai. Isliye Postman se sale reduction test karne ka separate route nahi hai; checkout route `POST /api/shops/{shopId}/bills` hai.
 
 ### Product delete aur history
 
-Product `DELETE` endpoint abhi product ko delete kar sakta hai. Future Billing module banne par bill items se referenced product ko hard-delete karna block karna hoga. Tab tak historical bill protection possible nahi hai. Iska ulta relation abhi implemented hai: Product use hone par category delete blocked hai.
+Product `DELETE` endpoint tab conflict return karta hai jab bill item us product ko reference karta ho. Iske alawa Product use hone par category delete bhi blocked hai.
 
 ---
 
@@ -648,7 +649,7 @@ Response mein `quantity: 0`, `status: "OUT_OF_STOCK"` expected. Ab `PATCH .../st
 - Ek hi shop mein category name normalized form mein unique hai; same name ko dobara create karna conflict hai.
 - Product names unique nahi hain; same name ke multiple products allowed hain.
 - Product wali category delete karne par 409 milega. Product delete karne ke baad category delete allowed ho sakti hai.
-- Product DELETE abhi bill history check nahi karta; Billing add hone ke baad yeh behavior badalna zaroori hai.
+- Product DELETE bill-item references check karta hai; referenced product hard-delete nahi ho sakta.
 
 ---
 
@@ -671,15 +672,15 @@ Backend suite run:
 .\backend\mvnw.cmd -f .\backend\pom.xml test
 ```
 
-Implementation ke baad verified result: **32 tests, 0 failures, 0 errors**. Yeh automated H2 tests hain; production MySQL migration/locking ko independently verify karna abhi bhi deployment responsibility hai.
+Product implementation ke waqt 32 tests the. Billing checkout aur history add hone ke baad latest verified full-suite result: **44 tests, 0 failures, 0 errors**. Yeh automated H2 tests hain; production MySQL migration/locking ko independently verify karna deployment responsibility hai.
 
 ---
 
 ## 9. Kya abhi included nahi hai / next engineering tasks
 
-- Billing/checkout endpoints aur bill entities nahi hain.
-- `reduceStock` service operation available hai, lekin HTTP se call nahi hota. Future Billing service ko isse bill creation ke saath ek transaction mein use karna hai.
-- Product delete abhi bill-history reference protect nahi karta.
+- Billing checkout endpoint/entity implemented hai; CASH-only checkout saved customer ya walk-in support karta hai.
+- `reduceStockForSale` service operation ko Billing same transaction ke andar call karti hai; yeh public HTTP operation nahi hai.
+- Bill history list/detail, filtering/pagination implemented hain; dashboard, UPI payment, aur frontend abhi baaki hain.
 - Manual stock set endpoint absolute quantity replace karta hai; quantity add/subtract movement ledger ya inventory audit history nahi hai.
 - Product-level unique SKU/barcode field nahi hai.
 - Category filter, name search, pagination implemented; low-stock threshold, supplier, purchase orders, stock movement audit future scope hai.
@@ -687,4 +688,4 @@ Implementation ke baad verified result: **32 tests, 0 failures, 0 errors**. Yeh 
 - `V3__product_inventory_tables.sql` ko existing category schema dekh kar apply karna hai. Existing constraint/table ho toh blind migration repeat na karo.
 - Frontend/product UI abhi implemented nahi; APIs Postman se test ho sakte hain.
 
-Agla planned backend vertical slice: **Billing**—authoritative server price se totals calculate karna, saved customer/walk-in support, CASH/UPI, immutable bill item snapshots, aur bill-save + stock-reduction ko ek atomic transaction banana.
+Agla planned backend vertical slice: **Dashboard analytics**. Metric implementation se pehle business date/timezone, low-stock threshold, aur “today's customers” ki definition decide karo. UPI payment filhaal deferred hai.

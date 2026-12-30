@@ -237,7 +237,7 @@ A bill records all financial information at the time of purchase.
 | id | Unique identifier |
 | shopId | Shop reference |
 | customerId | Customer reference (nullable) |
-| billNumber | Unique bill number |
+| billNumber | Response identifier formatted from generated database ID (for example `BILL-00000142`); not stored as a separate counter |
 | billDateTime | Date and time of transaction |
 | paymentMethod | Payment type |
 | status | Bill status |
@@ -248,13 +248,13 @@ A bill records all financial information at the time of purchase.
 
 ### Payment Methods
 
-- CASH
-- UPI
+- CASH (Version 1)
+- UPI is deferred; the V1 API rejects it.
 
 ### Bill Status
 
 - PAID
-- CANCELLED *(Reserved for future implementation)*
+- PAID (implemented)
 
 ### Business Rules
 
@@ -262,7 +262,9 @@ A bill records all financial information at the time of purchase.
 - Bills cannot be deleted.
 - Walk-in customer billing is supported.
 - Every bill belongs to exactly one shop.
-- Bill numbers must be unique.
+- Bill number is derived from the unique generated bill ID.
+- Product prices include GST; Version 1 adds no separate tax, discount, or fee.
+- Subtotal equals grand total in Version 1.
 
 ---
 

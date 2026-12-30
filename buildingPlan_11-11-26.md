@@ -8,9 +8,9 @@ This plan keeps the conventions already established in the project: feature-orie
 
 ## 1. Product outcome
 
-Version 1 should let one shop owner register, configure one shop, manage categories, products, inventory, and saved customers, create cash or UPI bills (including walk-ins), and review bill history and dashboard figures. Bills must retain the prices and product names used at checkout, and stock must not go below zero.
+Version 1 should let one shop owner register, configure one shop, manage categories, products, inventory, and saved customers, create cash bills (including walk-ins), and review bill history and dashboard figures. UPI is deferred. Bills must retain the prices and product names used at checkout, and stock must not go below zero.
 
-The existing owner, shop, customer, and authentication code is the starting point. The backend has no category, product, billing, dashboard, or frontend implementation yet.
+The owner, shop, customer, authentication, category, product/inventory, billing, and bill-history foundations are implemented. Dashboard analytics and frontend work remain.
 
 ## 2. Design rules to use throughout
 
@@ -75,7 +75,7 @@ Build this phase in small steps so the existing owner, shop, and customer APIs c
 
 ### Phase 4 — Build Product and inventory foundation
 
-**Build:** Add `product` package with entity, create/update/search DTOs, response DTO, mapper, repository, service interface/implementation, controller, and tests. A product belongs to one shop and one category from that same shop. Include name, selling price, quantity, and status (`ACTIVE`, `OUT_OF_STOCK`, `DISCONTINUED`) as defined in the domain model. Validate price > 0 and quantity ≥ 0. Support search by name, category filtering, and pagination. Once billing exists, prevent deletion if the product has bill history; use a discontinued state when preserving history is required.
+**Build:** Add `product` package with entity, create/update/search DTOs, response DTO, mapper, repository, service interface/implementation, controller, and tests. A product belongs to one shop and one category from that same shop. Include name, selling price, quantity, and status (`ACTIVE`, `OUT_OF_STOCK`, `DISCONTINUED`) as defined in the domain model. Validate price > 0 and quantity ≥ 0. Support search by name, category filtering, and pagination. Prevent deletion if the product has bill history; use a discontinued state when preserving history is required.
 
 Design stock changes as explicit service operations. Keep quantity non-negative under concurrent checkouts using an appropriate transactional/locking strategy; do not rely on a read-then-write without protection. Transition to `OUT_OF_STOCK` when quantity reaches zero and define how replenishment returns a product to an available state. Include a manual schema migration and enforce the same-shop category relationship in the database.
 
@@ -83,18 +83,18 @@ Design stock changes as explicit service operations. Keep quantity non-negative 
 
 **Complete when:** Product CRUD/search/filter routes are shop-scoped and paginated; a product cannot reference another shop's category; validation and not-found/conflict outcomes are stable; stock can be changed without producing negative inventory.
 
-**Status:** Implemented. Product CRUD, name search, category filtering, pagination, stock/status transitions, and owner/shop checks are covered by 8 H2-backed integration tests. A composite database foreign key enforces that a product's category belongs to its shop. Stock reductions use a pessimistic row lock and reject insufficient quantities. Product use now blocks category deletion. Product deletion will be guarded against bill history when the Billing module is added.
+**Status:** Implemented. Product CRUD, name search, category filtering, pagination, stock/status transitions, and owner/shop checks are covered by 8 H2-backed integration tests. A composite database foreign key enforces that a product's category belongs to its shop. Stock reductions use a pessimistic row lock and reject insufficient quantities. Product use blocks category deletion; bill history now also blocks product deletion.
 
 ### Phase 5 — Define and implement billing as an atomic domain operation
 
-**Build:** Add `billing` package with `Bill`, `BillItem`, payment/status enums, create-bill request DTO (product IDs and positive quantities, optional customer ID, payment method), response DTOs, mapper(s), repository, service interface/implementation, and controller. A bill belongs to a shop and has one or more line items. A customer reference is nullable for walk-in sales. Each line stores product ID where appropriate plus product name, quantity, price-at-purchase, and line subtotal as a historical snapshot. Store bill number, timestamp, payment method (`CASH` or `UPI`), item count, subtotal, and grand total. Bills are immutable and are not deleted.
+**Build:** Add the `billing` package with Bill/BillItem entities, CASH/PAID values, checkout DTOs, mappers, repository, service, controller, migration, and integration tests. A bill belongs to a shop and has one or more line items. A customer reference is nullable for walk-in sales. Each line stores product ID, product name, quantity, price-at-purchase, and line subtotal as a historical snapshot. Store timestamp, payment method (`CASH` only in V1), item count, subtotal, and grand total. Bills are immutable and are not deleted.
 
 At checkout, the service must:
 
 1. Derive the shop from the authenticated owner.
 2. Reject an empty bill, invalid quantities, inactive/unavailable products, products outside the shop, and a customer outside the shop.
 3. Load the authoritative current product prices; never trust client totals/prices.
-4. Calculate each line and bill totals on the server using decimal money types and a documented rounding rule.
+4. Calculate each line and bill totals on the server using `BigDecimal` and two decimal places. Product prices already include GST; V1 adds no tax, discount, or other charge.
 5. Decrease stock and save the bill/items within one transaction, with concurrency protection. Any failure must leave both stock and bill state unchanged.
 6. Return the completed bill as a response DTO.
 
@@ -102,15 +102,19 @@ At checkout, the service must:
 
 **Complete when:** Checkout is all-or-nothing, duplicate/invalid lines are handled deliberately, stock cannot oversell, totals are server-calculated, old bills do not change after product edits, and tests cover rollback and competing/insufficient-stock cases.
 
-**Status:** Next backend feature. Before coding, settle bill-number generation and money rounding as listed in the cross-cutting decisions below.
+**Bill-number decision:** Format the generated database ID as `BILL-%08d` (for example `BILL-00000142`). No separate counter or column is maintained.
+
+**Status:** Implemented. Authenticated shop-scoped `POST /api/shops/{shopId}/bills` supports CASH checkout, optional active saved customer or walk-in sale, server-side totals, sale-time snapshots, sorted pessimistic product locks, and transaction rollback. Product deletion checks bill-item history. V4 manual SQL adds bill and bill-item tables. Nine Billing integration tests pass; the full backend suite has 41 passing tests. Inspect the existing schema before applying V4 manually.
 
 ### Phase 6 — Build bill history and detail views
 
-**Build:** Add shop-scoped bill list and detail endpoints. Support pagination, search by bill number and customer, and date filtering as requirements specify. Add repository queries designed for the required filters and likely indexes for shop/date, bill number, and customer association. Do not add update/delete operations for completed bills.
+**Build:** Add shop-scoped bill list and detail endpoints. Support pagination, exact formatted bill-number lookup, customer name/phone search, and inclusive date filters. Keep list queries limited to bill headers and return stored item snapshots only from detail reads. Do not add update/delete operations for completed bills.
 
 **Why now:** History is a direct use of persisted bills and an important operational workflow; it should be available before analytics are built on top of sales.
 
 **Complete when:** Owners can page through their own bills, filter/search as required, open a bill with all snapshot line data, and cannot see another shop's bill.
+
+**Status:** Implemented. `GET /api/shops/{shopId}/bills` returns a paginated summary list with exact formatted bill-number search, customer name/phone search, and inclusive `fromDate`/`toDate` filters. Results are newest first with bill ID as a stable tie-breaker; page size is capped at 100. `GET /api/shops/{shopId}/bills/{billId}` returns the complete bill and immutable sale-time item snapshots. Both routes enforce shop ownership, and the detail query is scoped by both shop and bill ID. Date filters use the local date represented by the persisted `LocalDateTime`; no timezone/schema change was introduced. No update/delete routes or database migration were needed. Twelve billing integration tests and all 44 backend tests pass.
 
 ### Phase 7 — Build dashboard/analytics read use cases
 
@@ -160,8 +164,8 @@ For a simple read projection, avoid creating artificial entities or mappers. For
 - **Customer phone uniqueness:** business docs say it is mandatory, while the repository has an unused existence query. Decide whether it is unique per shop and align validation, service, database constraint, and tests.
 - **Delete versus deactivate:** customer service uses active/inactive state while requirements describe deletion when no bills exist. Keep deactivation as the safe default for historical integrity; update the requirement wording when that policy is confirmed.
 - **Walk-in bill representation:** use a nullable customer relationship for a walk-in bill; do not create a fake customer ID. If the cashier enters a walk-in name, decide whether the bill stores that name as a transaction snapshot.
-- **Money and rounding:** use decimal database/application types and document scale and rounding before billing is implemented.
-- **Bill number generation:** define uniqueness and concurrency-safe generation per shop or globally before building checkout.
+- **Money and rounding:** implemented with `BigDecimal` and `DECIMAL(12,2)`; product prices include GST, with no V1 discount, extra fee, or additional rounding.
+- **Bill number generation:** implemented by formatting the generated unique bill ID as `BILL-%08d`; there is no separate sequence/counter.
 - **Low-stock threshold and dashboard date zone:** decide these before analytics implementation.
 - **Schema evolution:** the development profile currently uses Hibernate schema update. Define a migration approach before production deployment.
 
@@ -171,9 +175,9 @@ For a simple read projection, avoid creating artificial entities or mappers. For
 - [ ] One owner can set up and update one shop.
 - [ ] Owner can manage categories and products, with search/filter/pagination.
 - [ ] Owner can create, search, update, and deactivate saved customers.
-- [ ] Checkout supports saved customers and walk-ins, CASH and UPI, and safe atomic stock reduction.
-- [ ] Bills preserve item and price snapshots and cannot be edited/deleted.
-- [ ] Bill history supports required search, date filters, pagination, and detail view.
+- [x] Checkout supports saved customers and walk-ins, CASH-only payment, and safe atomic stock reduction.
+- [x] Bills preserve item and price snapshots and cannot be edited/deleted.
+- [x] Bill history supports required search, date filters, pagination, and detail view.
 - [ ] Dashboard metrics match persisted sales and inventory.
 - [ ] Frontend completes the owner workflow responsively.
 - [ ] Configuration, schema evolution, and deployment instructions are release-ready.

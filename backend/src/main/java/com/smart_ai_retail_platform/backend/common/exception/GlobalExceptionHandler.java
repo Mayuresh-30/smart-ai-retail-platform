@@ -2,6 +2,8 @@ package com.smart_ai_retail_platform.backend.common.exception;
 
 import com.smart_ai_retail_platform.backend.auth.exception.InvalidRefreshTokenException;
 import com.smart_ai_retail_platform.backend.auth.exception.LoginRateLimitException;
+import com.smart_ai_retail_platform.backend.billing.exception.BillConflictException;
+import com.smart_ai_retail_platform.backend.billing.exception.InvalidBillHistoryFilterException;
 import com.smart_ai_retail_platform.backend.category.exception.CategoryAlreadyExistsException;
 import com.smart_ai_retail_platform.backend.category.exception.CategoryInUseException;
 import com.smart_ai_retail_platform.backend.category.exception.CategoryNotFoundException;
@@ -42,7 +44,8 @@ public class GlobalExceptionHandler {
             CustomerAlreadyInactiveException.class,
             CategoryAlreadyExistsException.class,
             CategoryInUseException.class,
-            ProductConflictException.class
+            ProductConflictException.class,
+            BillConflictException.class
     })
     public ResponseEntity<ApiResponse<Void>> handleConflict(RuntimeException ex) {
         return errorResponse(HttpStatus.CONFLICT, ex.getMessage());
@@ -59,6 +62,13 @@ public class GlobalExceptionHandler {
                 .collect(Collectors.joining("; "));
 
         return errorResponse(HttpStatus.BAD_REQUEST, message);
+    }
+
+    @ExceptionHandler(InvalidBillHistoryFilterException.class)
+    public ResponseEntity<ApiResponse<Void>> handleInvalidBillHistoryFilter(
+            InvalidBillHistoryFilterException ex
+    ) {
+        return errorResponse(HttpStatus.BAD_REQUEST, ex.getMessage());
     }
 
     @ExceptionHandler(HttpMessageNotReadableException.class)

@@ -42,4 +42,6 @@ public interface ProductService {
     void deleteProduct(Long shopId, Long productId);
 
     void reduceStock(Long shopId, Long productId, int quantity);
+
+    ProductResponse reduceStockForSale(Long shopId, Long productId, int quantity);
 }

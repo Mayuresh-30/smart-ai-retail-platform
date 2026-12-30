@@ -1,9 +1,9 @@
 com\smart_ai_retail_platform\backend\category\controller\CategoryControllerTest$CategoryPayload.class
 com\smart_ai_retail_platform\backend\category\controller\CategoryControllerTest.class
+com\smart_ai_retail_platform\backend\customer\controller\CustomerControllerTest$CustomerPayload.class
+com\smart_ai_retail_platform\backend\BackendApplicationTests.class
 com\smart_ai_retail_platform\backend\owner\service\OwnerServiceTest.class
 com\smart_ai_retail_platform\backend\category\controller\CategoryControllerTest$LoginPayload.class
-com\smart_ai_retail_platform\backend\customer\controller\CustomerControllerTest$CustomerPayload.class
 com\smart_ai_retail_platform\backend\auth\controller\AuthControllerTest$LoginPayload.class
 com\smart_ai_retail_platform\backend\customer\controller\CustomerControllerTest.class
 com\smart_ai_retail_platform\backend\auth\controller\AuthControllerTest.class
-com\smart_ai_retail_platform\backend\BackendApplicationTests.class

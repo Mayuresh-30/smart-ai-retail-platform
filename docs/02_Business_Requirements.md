@@ -128,7 +128,7 @@ Responsibilities:
 | FR-028 | Remove products from bill. |
 | FR-029 | Update product quantity in bill. |
 | FR-030 | Select customer or generate walk-in bill. |
-| FR-031 | Select payment method. |
+| FR-031 | Record the payment method; Version 1 supports CASH only. |
 | FR-032 | Generate bill. |
 | FR-033 | Reduce inventory after successful billing. |
 
@@ -177,7 +177,7 @@ Responsibilities:
 | BR-010 | Product cannot be deleted if referenced by any bill. |
 | BR-011 | Category name must be unique within a shop. |
 | BR-012 | Inventory shall decrease after successful billing. |
-| BR-013 | Payment methods are CASH and UPI only. |
+| BR-013 | Version 1 accepts CASH only; UPI and other payment methods are deferred. |
 | BR-014 | Walk-in customer billing is allowed. |
 
 ---

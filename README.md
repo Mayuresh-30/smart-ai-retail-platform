@@ -20,13 +20,17 @@ Implemented:
 - Shop-scoped product CRUD, name search, category filtering, and pagination
 - Product stock/status lifecycle with locked, non-negative stock reductions
 - Category deletion blocked while products reference it
+- Cash-only billing with saved-customer or walk-in checkout
+- Atomic bill persistence and stock reduction; immutable sale-time line snapshots
+- Product deletion blocked when bill items reference it
+- Shop-scoped bill history with pagination, bill-number/customer/date filters, and snapshot detail
 
-Backend tests: 32 passing.
+Backend tests: 44 passing.
+
+Billing implementation walkthrough: [docs/Billing_Module_Guide_Hinglish.md](docs/Billing_Module_Guide_Hinglish.md).
 
 Not implemented yet:
 
-- Billing and stock checkout
-- Bill history
 - Dashboard analytics
 - Frontend
 
@@ -149,6 +153,8 @@ When deploying Product and inventory, apply:
 
 Apply manual schema scripts in version order against the existing owner/shop tables. V3 adds the product table, stock/status checks and indexes, and a composite foreign key that ensures a product's category belongs to its shop. Production JPA mode is `validate`; it does not create missing tables.
 
+For Billing, apply [backend/src/main/resources/db/manual/V4__billing_tables.sql](backend/src/main/resources/db/manual/V4__billing_tables.sql) after inspecting the current schema. It adds bill headers and item snapshots with constraints and indexes. The manual scripts are not intended to be blindly rerun; production JPA mode validates but does not create missing tables.
+
 ## 4. Enable secure refresh cookies
 
 Manually set in production:
@@ -224,20 +230,8 @@ Before release:
 
 # Recommended Next Backend Step
 
-Implement **Billing as an atomic checkout operation** using the completed Product and inventory APIs.
+Implement **shop-scoped dashboard analytics**, then connect the frontend to the completed backend workflows.
 
-The Category and Product vertical slices are complete. Category deletion now checks product references; product/category/shop ownership is enforced in the application and database.
+Billing is now implemented at `POST /api/shops/{shopId}/bills`. Checkout is CASH-only, supports an optional active saved customer or walk-in, calculates totals from server-side prices, snapshots product names/prices, and persists the bill with stock reduction atomically. Bill number is formatted from its generated ID as `BILL-00000142`; no separate counter is used. Money uses `BigDecimal` with two decimal places; product prices include GST and V1 adds no tax, discount, or extra charge. UPI is deferred.
 
-## Billing foundation plan
-
-Create the `billing` module with bill and bill-item entities, request/response DTOs, repository, service, controller, and integration tests.
-
-Checkout must:
-
-- Support CASH and UPI, saved customers and walk-in sales.
-- Derive the shop from the authenticated owner and verify every product/customer belongs to it.
-- Calculate totals from current server-side prices; never trust client-supplied prices or totals.
-- Save immutable bill/line snapshots (product name and price at sale time).
-- Decrease stock and persist the bill in one transaction, rejecting unavailable products and insufficient stock.
-
-Before implementing checkout, settle the documented money rounding and concurrency-safe bill-number rules. Product deletion must also be protected from bill references once billing exists; until then the Product API supports deletion and category-use protection.
+Bill history is available at `GET /api/shops/{shopId}/bills` and `GET /api/shops/{shopId}/bills/{billId}`. Dashboard metrics should build on these persisted bills and remain shop-scoped.

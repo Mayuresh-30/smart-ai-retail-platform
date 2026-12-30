@@ -6,7 +6,7 @@ This document records what exists in the backend today, how its pieces work toge
 
 Version 1 is for a shop owner to manage one shop, its products, categories, and saved customers; create bills; update stock after sales; and review sales and bill history. Saved customer management remains part of Version 1. Billing should support both a saved customer and a walk-in bill, as described in the business requirements.
 
-The backend currently provides owner registration/profile, shop, customer, category, product/inventory, and authentication APIs. Billing, bill history, analytics, and frontend flows are not implemented yet.
+The backend currently provides owner registration/profile, shop, customer, category, product/inventory, authentication, cash-only checkout, and shop-scoped bill history APIs. Dashboard analytics and frontend flows are not implemented yet.
 
 ## 2. What is built today
 
@@ -88,6 +88,20 @@ Owner creation (`POST /api/owners`) is public registration. Owner read/update ro
 | `backend/src/main/java/com/smart_ai_retail_platform/backend/product/exception/` | Product not-found and business-conflict errors mapped by the global handler. |
 | `backend/src/main/java/com/smart_ai_retail_platform/backend/product/service/impl/ProductCategoryUsageChecker.java` | Implements the Category module's usage-check boundary so a category in use cannot be deleted. |
 
+### Billing module
+
+| File | Purpose |
+|---|---|
+| `backend/src/main/java/com/smart_ai_retail_platform/backend/billing/controller/BillingController.java` | Authenticated checkout, paginated history, and detail routes under `/api/shops/{shopId}/bills`; verifies that the shop belongs to the current owner. |
+| `backend/src/main/java/com/smart_ai_retail_platform/backend/billing/service/impl/BillingServiceImpl.java` | Creates atomic checkout transactions and applies shop-scoped history filters, stable pagination, and snapshot-based detail reads. |
+| `backend/src/main/java/com/smart_ai_retail_platform/backend/billing/entity/` | Bill and bill-item entities; V1 records completed `CASH`/`PAID` sales and line snapshots. |
+| `backend/src/main/java/com/smart_ai_retail_platform/backend/billing/dto/` | Checkout input, history filter, compact summary, and detail response DTOs; checkout input contains IDs and quantities, not client prices or totals. |
+| `backend/src/main/java/com/smart_ai_retail_platform/backend/billing/repository/BillRepository.java` | Shop-scoped list/detail queries; customer/date predicates and a count query support pagination without loading line items in list results. |
+| `backend/src/main/java/com/smart_ai_retail_platform/backend/billing/mapper/BillMapper.java` | Maps bill responses and formats the generated database ID as `BILL-%08d`. |
+| `backend/src/main/java/com/smart_ai_retail_platform/backend/billing/service/impl/BillingProductHistoryChecker.java` | Implements Product's history-check boundary so products referenced by bill items cannot be deleted. |
+| `backend/src/test/java/com/smart_ai_retail_platform/backend/billing/controller/BillingControllerTest.java` | H2-backed tests for checkout, history filters/pagination, snapshot detail, cross-shop isolation, rollback, and product-delete protection. |
+| `docs/Billing_Module_Guide_Hinglish.md` | End-to-end Hinglish guide to billing structure, API, transactions, money rules, Postman samples, migration, tests, and remaining work. |
+
 ### Authentication module
 
 | File | Purpose |
@@ -139,7 +153,7 @@ For protected owner, shop, and customer operations, the request flow is:
 
 Owner/shop routes check the path owner ID against the verified principal. Customer routes are rooted at `/api/shops/{shopId}/customers`; before service calls, the controller asks `ShopService` to confirm the shop belongs to that principal. A mismatch on owner routes returns 403; a shop not owned by the principal returns 404. Customer list/search is paginated and supports `query` for name/phone. Activate/deactivate are state changes rather than hard deletion. Authentication and customer API tests use MockMvc and H2.
 
-The application does not keep an HTTP session, but it does persist revocable authentication-session records. Access tokens expire after 15 minutes by default. Set `SMART_RETAIL_JWT_SECRET` to a new Base64-encoded cryptographically random key of at least 32 bytes before starting the app; the application has no committed fallback. Because the previous key was committed, rotate it in every environment and reject tokens signed with it. For a manually managed production database, verify its current schema and apply the needed scripts in order: V1 auth tables, V2 category, then V3 product/inventory. Production JPA mode validates schema and will not create or update these tables. The test-profile key must never be used outside tests.
+The application does not keep an HTTP session, but it does persist revocable authentication-session records. Access tokens expire after 15 minutes by default. Set `SMART_RETAIL_JWT_SECRET` to a new Base64-encoded cryptographically random key of at least 32 bytes before starting the app; the application has no committed fallback. Because the previous key was committed, rotate it in every environment and reject tokens signed with it. For a manually managed production database, verify its current schema and apply the needed scripts in order: V1 auth tables, V2 category, V3 product/inventory, then V4 billing. Production JPA mode validates schema and will not create or update these tables. The test-profile key must never be used outside tests.
 
 ## 4. Current domain relationships
 
@@ -151,15 +165,14 @@ The application does not keep an HTTP session, but it does persist revocable aut
 - Owner passwords are encoded with BCrypt before persistence.
 - A signed JWT identifies the owner by the current internal database ID. A later public UUID/ULID identifier is still deferred until after Phase 7 in the build plan.
 
-Bill, BillItem, payment, and sales-history entities and relationships have not been implemented yet. Follow the requirements and database design docs when adding them.
+Checkout supports CASH only, with an optional active saved customer or walk-in. Server-side product prices determine totals; bill lines snapshot product name and price, and stock reduction plus bill persistence share one transaction. Bill number is formatted from the generated ID (`BILL-00000142`), not stored as a separate counter. `BigDecimal` uses two decimal places; product prices include GST and V1 adds no tax, discount, or fee. Bill history now provides a compact paginated list and a complete snapshot-based detail view. UPI and cancellation are deferred; analytics are not implemented yet.
 
 ## 5. What to build next
 
 Recommended sequence, preserving the modular monolith boundaries:
 
-1. **Build Billing:** add Bill and BillItem domain objects, checkout endpoints and services, CASH/UPI payment selection, optional saved-customer association for walk-ins, and immutable bill history. Persist a bill and reduce stock atomically; reject checkout when stock is insufficient. Keep bill descriptions/prices as sale-time snapshots so later product edits do not rewrite past bills.
-2. **Build bill history and Dashboard:** add date/customer/number filters and pagination for bills, then aggregate revenue, bill counts, low stock, best sellers, and recent bills.
-3. **Connect the frontend:** build the responsive owner workflow against the backend APIs after their request/response contracts are defined.
+1. **Build Dashboard:** aggregate revenue, bill counts, low stock, best sellers, and recent bills from persisted data. Define the business timezone, low-stock threshold, and meaning of “today’s customers” before implementing these metrics.
+2. **Connect the frontend:** build the responsive owner workflow against the completed backend APIs after their request/response contracts are defined.
 
 AI recommendations and forecasting are later roadmap work, not a prerequisite for the Version 1 retail workflow.
 
@@ -172,13 +185,14 @@ AI recommendations and forecasting are later roadmap work, not a prerequisite fo
 - **Authentication phase completed:** owner registration uses BCrypt; login at `/api/auth/login` issues a 15-minute signed bearer token plus a rotating HttpOnly refresh cookie; protected owner/shop/customer routes enforce owner/shop boundaries. Authentication and existing API coverage passes.
 - **Category API slice completed:** category create/list/detail/update/delete routes are shop-scoped and authenticated; names are trimmed, whitespace/case normalized, unique within a shop, and unique at the database constraint level. The category test slice has 7 passing integration tests.
 - **Product and inventory API slice completed:** shop-scoped product CRUD, name search, category filtering, and pagination are implemented. Product categories must belong to the same shop; prices and quantities are validated; stock/status transitions are consistent; stock reductions use pessimistic locking and reject overselling. Product use now blocks category deletion. The product test slice has 8 passing integration tests.
+- **Billing and checkout slice completed:** authenticated shop-scoped checkout supports CASH only, an optional active saved customer or walk-in, server-calculated totals, immutable line snapshots, ordered stock locking/reduction, and atomic persistence. Checkout failures roll back stock changes. Product deletion is blocked after a bill reference.
+- **Bill history slice completed:** authenticated shop-scoped list/detail routes support pagination, bill-number and customer search, inclusive date filters, and historical snapshots. The list omits item rows to avoid loading full bill graphs. Billing has 12 integration tests; all 44 backend tests pass.
 - **Owner identifier decision:** a consistent production-ready public owner ID (such as UUID/ULID) is desired, but deferred until after Phase 7 in the build plan. Keep current sequential database IDs for now; do not mix this identifier migration into the authentication phase.
 
 ## 7. Empty planned modules
 
 These backend package folders currently have no implementation files:
 
-- `backend/src/main/java/com/smart_ai_retail_platform/backend/billing/`
 - `backend/src/main/java/com/smart_ai_retail_platform/backend/analytics/`
 
 The `frontend/` folder is also empty. These are planned work areas, not currently functioning features.
